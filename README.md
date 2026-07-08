@@ -2,7 +2,7 @@
 
 # TaskZen
 
-A full-stack, real-time task manager with Google login, live countdowns, XP rewards, and overdue notifications with sound.
+A full-stack, real-time task manager with Google login, live countdowns, XP rewards, and overdue notifications.
 
 ![React](https://img.shields.io/badge/REACT-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![Node.js](https://img.shields.io/badge/NODE.JS-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
