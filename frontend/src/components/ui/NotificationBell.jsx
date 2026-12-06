@@ -1,4 +1,5 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { Bell, CheckCheck, X } from "lucide-react";
 import axiosClient from "../../api/axiosClient";
 import { SocketContext } from "../../context/SocketContext";
 import LoadingSkeleton from "./LoadingSkeleton";
@@ -8,6 +9,8 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const containerRef = useRef(null);
+
   const playBeep = () => {
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -49,6 +52,24 @@ export default function NotificationBell() {
     return () => socket.off("notification:new", onNew);
   }, [socket]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const markRead = async () => {
@@ -63,63 +84,81 @@ export default function NotificationBell() {
   };
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <button
+        type="button"
         onClick={toggleOpen}
-        className="relative rounded-full bg-gray-100 p-2 text-gray-500 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+        aria-label="Notifications"
+        aria-expanded={open}
+        className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-[background-color,border-color,color] duration-150 ease-zen hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ink)]"
       >
-        🔔
+        <Bell size={16} strokeWidth={1.5} />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
-            {unreadCount}
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--danger)] px-1 font-mono text-[10px] font-medium tabular-nums text-white">
+            {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
       </button>
+
       {open && (
-        <div className="absolute right-0 mt-2 w-72 rounded-xl border border-gray-200 bg-white p-2 text-xs shadow-lg dark:border-gray-800 dark:bg-gray-950">
-          <div className="mb-1 flex items-center justify-between">
-            <span className="font-semibold">Notifications</span>
+        <div
+          className="tz-enter absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3"
+          style={{ boxShadow: "var(--shadow-float)" }}
+        >
+          <div className="mb-2 flex items-center justify-between border-b border-[var(--border-hairline)] pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] text-gray-400">
-                {unreadCount ? `${unreadCount} new` : "All caught up"}
+              <span className="text-[14px] font-medium text-[var(--text-primary)]">
+                Notifications
               </span>
-              <button
-                onClick={() => setOpen(false)}
-                className="rounded-md bg-gray-100 px-2 py-1 text-[10px] text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-                aria-label="Close notifications"
-                title="Close"
-              >
-                ✕
-              </button>
+              <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                {unreadCount ? `${unreadCount} unread` : "Caught up"}
+              </span>
             </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
+              aria-label="Close notifications"
+            >
+              <X size={15} strokeWidth={1.5} />
+            </button>
           </div>
-          <div className="max-h-64 space-y-1 overflow-y-auto">
+
+          <div className="scrollbar-thin max-h-72 space-y-1.5 overflow-y-auto pr-0.5">
             {loading && (
               <>
-                <LoadingSkeleton className="h-8" />
-                <LoadingSkeleton className="h-8" />
+                <LoadingSkeleton className="h-12" />
+                <LoadingSkeleton className="h-12" />
               </>
             )}
             {!loading && notifications.length === 0 && (
-              <div className="py-4 text-center text-gray-400">
-                No notifications yet.
+              <div className="flex flex-col items-center gap-1.5 py-6 text-center">
+                <CheckCheck
+                  size={18}
+                  strokeWidth={1.5}
+                  className="text-[var(--text-muted)]"
+                />
+                <p className="text-[13px] text-[var(--text-secondary)]">
+                  No notifications yet
+                </p>
               </div>
             )}
-            {notifications.map((n) => (
-              <div
-                key={n._id}
-                className={`rounded-lg px-2 py-1 ${
-                  n.read
-                    ? "bg-gray-50 dark:bg-gray-900"
-                    : "bg-indigo-50 dark:bg-indigo-900/20"
-                }`}
-              >
-                <div className="font-medium">{n.message}</div>
-                <div className="text-[10px] text-gray-400">
-                  {new Date(n.createdAt).toLocaleString()}
+            {!loading &&
+              notifications.map((n) => (
+                <div
+                  key={n._id}
+                  className={`rounded-lg border px-3 py-2 text-[13px] transition-colors duration-150 ${
+                    n.read
+                      ? "border-transparent bg-[var(--bg-raised)]/60 text-[var(--text-secondary)]"
+                      : "border-[var(--border-hairline)] bg-[var(--accent-soft)] text-[var(--text-primary)]"
+                  }`}
+                >
+                  <div className="leading-snug">{n.message}</div>
+                  <div className="mt-1 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                    {new Date(n.createdAt).toLocaleString()}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
       )}

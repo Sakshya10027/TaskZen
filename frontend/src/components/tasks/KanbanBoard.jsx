@@ -1,34 +1,71 @@
+import { CheckCircle2, Circle, Clock } from "lucide-react";
 import TaskCard from "./TaskCard";
 
-const columns = [
-  { key: "todo", title: "To Do", emoji: "📝" },
-  { key: "in-progress", title: "In Progress", emoji: "⏳" },
-  { key: "done", title: "Done", emoji: "✅" }
+const COLUMNS = [
+  {
+    key: "todo",
+    title: "To do",
+    icon: Circle,
+    iconClass: "text-[var(--text-muted)]",
+  },
+  {
+    key: "in-progress",
+    title: "In progress",
+    icon: Clock,
+    iconClass: "text-[var(--warning)]",
+  },
+  {
+    key: "done",
+    title: "Done",
+    icon: CheckCircle2,
+    iconClass: "text-[var(--positive)]",
+  },
 ];
 
 export default function KanbanBoard({ tasks, onTaskClick }) {
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-      {columns.map((col) => (
-        <div key={col.key} className="flex flex-col rounded-xl border border-gray-200 bg-white p-3 shadow-sm dark:border-gray-800 dark:bg-gray-950">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <span>{col.emoji}</span>
-              <span>{col.title}</span>
-            </h2>
-            <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">
-              {tasks.filter((t) => t.status === col.key).length}
-            </span>
-          </div>
-          <div className="flex flex-1 flex-col gap-2 overflow-y-auto">
-            {tasks
-              .filter((t) => t.status === col.key)
-              .map((task) => (
-                <TaskCard key={task._id} task={task} onClick={() => onTaskClick(task)} />
-              ))}
-          </div>
-        </div>
-      ))}
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {COLUMNS.map((col) => {
+        const Icon = col.icon;
+        const colTasks = tasks.filter((t) => t.status === col.key);
+
+        return (
+          <section
+            key={col.key}
+            className="flex min-h-[260px] flex-col rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-chrome)]/60 p-3.5"
+          >
+            <header className="mb-3 flex items-center justify-between px-1">
+              <div className="flex items-center gap-2">
+                <Icon size={16} strokeWidth={1.5} className={col.iconClass} />
+                <h2 className="text-[14px] font-medium text-[var(--text-primary)]">
+                  {col.title}
+                </h2>
+              </div>
+              <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[12px] tabular-nums text-[var(--text-secondary)]">
+                {colTasks.length}
+              </span>
+            </header>
+
+            <div className="flex flex-1 flex-col gap-2.5">
+              {colTasks.length === 0 ? (
+                <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--border-hairline)] px-4 py-8 text-center">
+                  <span className="text-[13px] text-[var(--text-muted)]">
+                    No tasks in {col.title.toLowerCase()}
+                  </span>
+                </div>
+              ) : (
+                colTasks.map((task) => (
+                  <TaskCard
+                    key={task._id}
+                    task={task}
+                    onClick={() => onTaskClick(task)}
+                  />
+                ))
+              )}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

@@ -1,54 +1,34 @@
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
+import {
+  CalendarRange,
+  Download,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip as RTooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import axiosClient from "../api/axiosClient";
 import Button from "../components/ui/Button";
 import LoadingSkeleton from "../components/ui/LoadingSkeleton";
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip as RTooltip,
-  CartesianGrid,
-  BarChart,
-  Bar,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-} from "recharts";
-import {
-  TrendingUp,
-  TrendingDown,
-  Flame,
-  CalendarRange,
-  Download,
-} from "lucide-react";
+import { ThemeContext } from "../context/ThemeContext";
 
-const ACCENT_INDIGO = "#6366F1";
-const ACCENT_PURPLE = "#8B5CF6";
-const GREEN = "#22C55E";
-const YELLOW = "#F59E0B";
-const RED = "#EF4444";
-const SLATE = "#94A3B8";
-
-const ranges = [
+const RANGES = [
   { key: "7d", label: "Last 7 days" },
   { key: "30d", label: "Last 30 days" },
   { key: "3m", label: "Last 3 months" },
   { key: "custom", label: "Custom" },
 ];
-
-const categories = [
-  "Work",
-  "Personal",
-  "Shopping",
-  "Health",
-  "Study",
-  "Finance",
-];
-
-const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
 const genRealData = (tasks, days = 180) => {
   const map = new Map();
@@ -109,6 +89,7 @@ const formatDay = (iso) => {
 const percent = (a, b) => (b === 0 ? 0 : Math.round((a / b) * 100));
 
 export default function Analytics() {
+  const { dark } = useContext(ThemeContext);
   const [range, setRange] = useState("30d");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
@@ -116,20 +97,50 @@ export default function Analytics() {
   const [data, setData] = useState([]);
   const [hasCategories, setHasCategories] = useState(false);
 
+  const chartPalette = useMemo(
+    () =>
+      dark
+        ? {
+            grid: "rgba(237, 237, 235, 0.08)",
+            axis: "#82828c",
+            tooltipBg: "#18181b",
+            tooltipBorder: "rgba(237, 237, 235, 0.14)",
+            tooltipText: "#ededeb",
+            primary: "#2dd4bf",
+            mutedSeries: "#71717a",
+            positive: "#4cc38a",
+            warning: "#f59e0b",
+            danger: "#e5484d",
+          }
+        : {
+            grid: "rgba(26, 25, 22, 0.08)",
+            axis: "#78716c",
+            tooltipBg: "#ffffff",
+            tooltipBorder: "rgba(26, 25, 22, 0.14)",
+            tooltipText: "#1a1916",
+            primary: "#0f766e",
+            mutedSeries: "#a8a29e",
+            positive: "#15803d",
+            warning: "#b45309",
+            danger: "#dc2626",
+          },
+    [dark]
+  );
+
   useEffect(() => {
-    const fetch = async () => {
+    const fetchAll = async () => {
       setLoading(true);
       try {
         const { data: tasks } = await axiosClient.get("/tasks");
         setHasCategories(tasks.some((t) => typeof t.category === "string"));
         setData(genRealData(tasks, 180));
-      } catch (err) {
+      } catch {
         setData([]);
       } finally {
         setLoading(false);
       }
     };
-    fetch();
+    fetchAll();
   }, []);
 
   const filtered = useMemo(() => {
@@ -182,7 +193,9 @@ export default function Analytics() {
   const prevWeekCompleted = prev7.reduce((s, d) => s + d.completed, 0);
   const weekDeltaPct =
     prevWeekCompleted === 0
-      ? 100
+      ? weekCompleted > 0
+        ? 100
+        : 0
       : Math.round(
           ((weekCompleted - prevWeekCompleted) / prevWeekCompleted) * 100
         );
@@ -211,28 +224,28 @@ export default function Analytics() {
         name: "High",
         value: agg.high,
         pct: percent(agg.high, total),
-        color: RED,
+        barColor: chartPalette.danger,
       },
       {
         name: "Medium",
         value: agg.medium,
         pct: percent(agg.medium, total),
-        color: YELLOW,
+        barColor: chartPalette.primary,
       },
       {
         name: "Low",
         value: agg.low,
         pct: percent(agg.low, total),
-        color: GREEN,
+        barColor: chartPalette.mutedSeries,
       },
     ];
-  }, [filtered]);
+  }, [filtered, chartPalette]);
 
   const statusData = useMemo(() => {
-    const agg = { Completed: 0, "In Progress": 0, Pending: 0, Overdue: 0 };
+    const agg = { Completed: 0, "In progress": 0, Pending: 0, Overdue: 0 };
     filtered.forEach((d) => {
       agg.Completed += d.completed;
-      agg["In Progress"] += d.inProgress;
+      agg["In progress"] += d.inProgress;
       agg.Pending += d.pending;
       agg.Overdue += d.overdue;
     });
@@ -248,7 +261,6 @@ export default function Analytics() {
   const categoryData = useMemo(() => {
     if (!hasCategories) return [];
     const counts = {};
-    // When categories exist in tasks, accumulate by created date buckets
     filtered.forEach((d) => {
       Object.entries(d.categories || {}).forEach(([name, val]) => {
         counts[name] = (counts[name] || 0) + (val || 0);
@@ -298,7 +310,7 @@ export default function Analytics() {
     doc.text("TaskZen Analytics", 14, 20);
     doc.setFontSize(11);
     doc.text(
-      `Range: ${ranges.find((r) => r.key === range)?.label || "Custom"}`,
+      `Range: ${RANGES.find((r) => r.key === range)?.label || "Custom"}`,
       14,
       30
     );
@@ -309,331 +321,440 @@ export default function Analytics() {
     doc.save("taskzen-analytics.pdf");
   };
 
-  const insight = trendUp
-    ? `You're ${Math.abs(weekDeltaPct)}% more productive than last week! 🎉`
-    : `Productivity down ${Math.abs(
-        weekDeltaPct
-      )}% vs last week — you've got this!`;
+  const insight =
+    weekDeltaPct === 0
+      ? "Completion pace matches the prior 7-day period"
+      : trendUp
+      ? `Completed ${Math.abs(weekDeltaPct)}% more tasks than the prior 7 days`
+      : `Completed ${Math.abs(weekDeltaPct)}% fewer tasks than the prior 7 days`;
 
   return (
-    <div
-      className="min-h-screen p-4 md:p-6"
-      style={{ backgroundColor: "#1a1f2e" }}
-    >
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm text-indigo-200">
-            <CalendarRange size={16} />
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="text-[28px] font-medium leading-[1.15] tracking-[-0.015em] text-[var(--text-primary)]">
+            Analytics
+          </h2>
+          <p className="mt-1.5 text-[13px] text-[var(--text-secondary)]">
+            {insight}
+            {streakDays >= 2 ? ` · ${streakDays}-day completion streak` : ""}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 h-9">
+            <CalendarRange
+              size={15}
+              strokeWidth={1.5}
+              className="text-[var(--text-muted)]"
+            />
             <select
+              aria-label="Date range"
               value={range}
               onChange={(e) => setRange(e.target.value)}
-              className="rounded-md bg-indigo-900/40 px-2 py-1 text-xs text-indigo-100"
+              className="bg-transparent text-[13px] text-[var(--text-primary)] focus:outline-none"
             >
-              {ranges.map((r) => (
-                <option key={r.key} value={r.key}>
+              {RANGES.map((r) => (
+                <option
+                  key={r.key}
+                  value={r.key}
+                  className="bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                >
                   {r.label}
                 </option>
               ))}
             </select>
-            {range === "custom" && (
-              <div className="flex items-center gap-2">
-                <input
-                  type="date"
-                  value={customFrom}
-                  onChange={(e) => setCustomFrom(e.target.value)}
-                  className="rounded-md bg-indigo-900/40 px-2 py-1 text-xs text-indigo-100"
-                />
-                <input
-                  type="date"
-                  value={customTo}
-                  onChange={(e) => setCustomTo(e.target.value)}
-                  className="rounded-md bg-indigo-900/40 px-2 py-1 text-xs text-indigo-100"
-                />
-                <Button
-                  type="button"
-                  onClick={() => setRange("custom")}
-                  className="text-xs bg-indigo-600 hover:bg-indigo-700"
-                >
-                  Apply
-                </Button>
-              </div>
-            )}
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={exportCSV}
-              className="text-xs bg-indigo-500 hover:bg-indigo-400"
-            >
-              <Download size={16} className="mr-1" />
-              Export CSV
-            </Button>
-            <Button
-              onClick={exportPDF}
-              className="text-xs bg-purple-600 hover:bg-purple-500"
-            >
-              <Download size={16} className="mr-1" />
-              Export PDF
-            </Button>
+
+          {range === "custom" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="date"
+                aria-label="From date"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="tz-input h-9 px-2.5 font-mono text-[12px]"
+              />
+              <input
+                type="date"
+                aria-label="To date"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="tz-input h-9 px-2.5 font-mono text-[12px]"
+              />
+            </div>
+          )}
+
+          <Button variant="secondary" size="md" onClick={exportCSV}>
+            <Download size={15} strokeWidth={1.5} />
+            <span>CSV</span>
+          </Button>
+          <Button variant="secondary" size="md" onClick={exportPDF}>
+            <Download size={15} strokeWidth={1.5} />
+            <span>PDF</span>
+          </Button>
+        </div>
+      </div>
+
+      {loading && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <LoadingSkeleton className="h-24" />
+            <LoadingSkeleton className="h-24" />
+            <LoadingSkeleton className="h-24" />
+            <LoadingSkeleton className="h-24" />
+          </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <LoadingSkeleton className="h-72 lg:col-span-2" />
+            <LoadingSkeleton className="h-72" />
           </div>
         </div>
+      )}
 
-        {loading && (
-          <div className="grid gap-3 md:grid-cols-4">
-            <LoadingSkeleton className="h-24" />
-            <LoadingSkeleton className="h-24" />
-            <LoadingSkeleton className="h-24" />
-            <LoadingSkeleton className="h-24" />
+      {!loading && (
+        <>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="tz-surface rounded-xl p-5">
+              <div className="text-[12px] text-[var(--text-muted)]">
+                Completed (7 days)
+              </div>
+              <div className="mt-2 font-mono text-[28px] font-medium leading-none tabular-nums text-[var(--text-primary)]">
+                {weekCompleted}
+              </div>
+              <div
+                className={`mt-2 inline-flex items-center gap-1 font-mono text-[12px] tabular-nums ${
+                  trendUp ? "text-[var(--positive)]" : "text-[var(--danger)]"
+                }`}
+              >
+                {trendUp ? (
+                  <TrendingUp size={13} strokeWidth={1.75} />
+                ) : (
+                  <TrendingDown size={13} strokeWidth={1.75} />
+                )}
+                <span>
+                  {weekDeltaPct >= 0 ? "+" : ""}
+                  {weekDeltaPct}% vs prior 7d
+                </span>
+              </div>
+            </div>
+
+            <div className="tz-surface rounded-xl p-5">
+              <div className="text-[12px] text-[var(--text-muted)]">
+                Completion rate
+              </div>
+              <div className="mt-2 font-mono text-[28px] font-medium leading-none tabular-nums text-[var(--text-primary)]">
+                {completionRate}%
+              </div>
+              <div className="mt-2 font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                {totalCompleted} of {totalCreated} created
+              </div>
+            </div>
+
+            <div className="tz-surface rounded-xl p-5">
+              <div className="text-[12px] text-[var(--text-muted)]">
+                In progress
+              </div>
+              <div className="mt-2 font-mono text-[28px] font-medium leading-none tabular-nums text-[var(--text-primary)]">
+                {inProgressCount}
+              </div>
+              <div className="mt-2 text-[12px] text-[var(--text-muted)]">
+                Active in selected range
+              </div>
+            </div>
+
+            <div className="tz-surface rounded-xl p-5">
+              <div className="text-[12px] text-[var(--text-muted)]">
+                Current streak
+              </div>
+              <div className="mt-2 font-mono text-[28px] font-medium leading-none tabular-nums text-[var(--accent-ink)]">
+                {streakDays}d
+              </div>
+              <div className="mt-2 text-[12px] text-[var(--text-muted)]">
+                Consecutive active days
+              </div>
+            </div>
           </div>
-        )}
 
-        {!loading && (
-          <>
-            <div className="grid gap-3 md:grid-cols-4">
-              <div className="rounded-xl bg-indigo-900/30 p-4 text-indigo-100 shadow-sm">
-                <div className="flex items-center justify-between text-xs">
-                  <span>Total Tasks Completed</span>
-                  <span
-                    className={`inline-flex items-center ${
-                      trendUp ? "text-emerald-400" : "text-rose-400"
-                    }`}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <section className="tz-surface rounded-2xl p-5 lg:col-span-2">
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h3 className="text-[15px] font-medium text-[var(--text-primary)]">
+                    Weekly productivity
+                  </h3>
+                  <p className="text-[12px] text-[var(--text-muted)]">
+                    Completed vs created tasks over the last 7 days
+                  </p>
+                </div>
+              </div>
+              <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={weeklyChart}
+                    margin={{ top: 8, right: 16, bottom: 0, left: -12 }}
                   >
-                    {trendUp ? (
-                      <TrendingUp size={14} />
-                    ) : (
-                      <TrendingDown size={14} />
-                    )}
-                    <span className="ml-1">{Math.abs(weekDeltaPct)}%</span>
-                  </span>
-                </div>
-                <div className="mt-2 text-2xl font-semibold">
-                  {weekCompleted}
-                </div>
+                    <CartesianGrid
+                      stroke={chartPalette.grid}
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="day"
+                      stroke={chartPalette.axis}
+                      tick={{ fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      stroke={chartPalette.axis}
+                      tick={{ fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={false}
+                      allowDecimals={false}
+                    />
+                    <RTooltip
+                      contentStyle={{
+                        background: chartPalette.tooltipBg,
+                        border: `1px solid ${chartPalette.tooltipBorder}`,
+                        borderRadius: "8px",
+                        color: chartPalette.tooltipText,
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: "12px" }} />
+                    <Line
+                      type="monotone"
+                      name="Completed"
+                      dataKey="completed"
+                      stroke={chartPalette.primary}
+                      strokeWidth={2}
+                      dot={false}
+                      activeDot={{ r: 4 }}
+                      isAnimationActive
+                    />
+                    <Line
+                      type="monotone"
+                      name="Created"
+                      dataKey="created"
+                      stroke={chartPalette.mutedSeries}
+                      strokeWidth={1.75}
+                      strokeDasharray="4 4"
+                      dot={false}
+                      isAnimationActive
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
               </div>
-              <div className="rounded-xl bg-indigo-900/30 p-4 text-indigo-100 shadow-sm">
-                <div className="text-xs">Tasks In Progress</div>
-                <div className="mt-2 text-2xl font-semibold">
-                  {inProgressCount}
-                </div>
-              </div>
-              <div className="rounded-xl bg-indigo-900/30 p-4 text-indigo-100 shadow-sm">
-                <div className="text-xs">Completion Rate</div>
-                <div className="mt-2 flex items-center gap-3">
-                  <div className="relative h-16 w-16">
-                    <svg className="h-16 w-16" viewBox="0 0 36 36">
-                      <path
-                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                        fill="none"
-                        stroke="#1F2937"
-                        strokeWidth="3"
-                      />
-                      <path
-                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831"
-                        fill="none"
-                        stroke={ACCENT_INDIGO}
-                        strokeWidth="3"
-                        strokeDasharray={`${completionRate}, 100`}
-                      />
-                    </svg>
-                  </div>
-                  <div className="text-2xl font-semibold">
-                    {completionRate}%
-                  </div>
-                </div>
-              </div>
-              <div className="rounded-xl bg-indigo-900/30 p-4 text-indigo-100 shadow-sm">
-                <div className="text-xs">Current Streak</div>
-                <div className="mt-2 flex items-center gap-2 text-2xl font-semibold">
-                  <Flame className="text-amber-400" />
-                  <span>{streakDays} days</span>
-                </div>
-              </div>
-            </div>
+            </section>
 
-            <div className="mt-4 grid gap-4 lg:grid-cols-3">
-              <div className="rounded-xl bg-gray-900/40 p-4 shadow-sm lg:col-span-2">
-                <div className="mb-2 text-sm font-semibold text-indigo-100">
-                  Weekly Productivity
-                </div>
-                <div className="h-64">
-                  <ResponsiveContainer>
-                    <LineChart
-                      data={weeklyChart}
-                      margin={{ top: 10, right: 20, bottom: 0, left: 0 }}
-                    >
-                      <CartesianGrid stroke="#334155" strokeDasharray="3 3" />
-                      <XAxis dataKey="day" stroke="#c7d2fe" />
-                      <YAxis stroke="#c7d2fe" />
-                      <RTooltip
-                        contentStyle={{
-                          background: "#0f172a",
-                          border: "1px solid #334155",
-                          color: "#e0e7ff",
-                        }}
-                      />
-                      <Legend />
-                      <Line
-                        type="monotone"
-                        dataKey="completed"
-                        stroke={GREEN}
-                        strokeWidth={2}
-                        dot={false}
-                        isAnimationActive
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="created"
-                        stroke={ACCENT_INDIGO}
-                        strokeWidth={2}
-                        dot={false}
-                        isAnimationActive
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
+            <section className="tz-surface flex flex-col rounded-2xl p-5">
+              <div className="mb-4">
+                <h3 className="text-[15px] font-medium text-[var(--text-primary)]">
+                  Completed by priority
+                </h3>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  Share of finished work in range
+                </p>
               </div>
-              <div className="rounded-xl bg-gray-900/40 p-4 shadow-sm">
-                <div className="mb-2 text-sm font-semibold text-indigo-100">
-                  Priority Distribution
-                </div>
-                <div className="h-64">
-                  <ResponsiveContainer>
-                    <PieChart>
-                      <Pie
-                        data={priorityData}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={50}
-                        outerRadius={80}
-                        isAnimationActive
-                      >
-                        {priorityData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Legend />
-                      <RTooltip
-                        formatter={(v, n, p) => [`${v} (${p.payload.pct}%)`, n]}
-                        contentStyle={{
-                          background: "#0f172a",
-                          border: "1px solid #334155",
-                          color: "#e0e7ff",
-                        }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            </div>
 
-            <div className="mt-4 grid gap-4 lg:grid-cols-3">
-              <div className="rounded-xl bg-gray-900/40 p-4 shadow-sm">
-                <div className="mb-2 text-sm font-semibold text-indigo-100">
-                  Task Status Overview
-                </div>
-                <div className="h-64">
-                  <ResponsiveContainer>
-                    <BarChart
-                      data={statusData}
-                      layout="vertical"
-                      margin={{ left: 20 }}
-                    >
-                      <CartesianGrid stroke="#334155" strokeDasharray="3 3" />
-                      <XAxis type="number" stroke="#c7d2fe" />
-                      <YAxis type="category" dataKey="name" stroke="#c7d2fe" />
-                      <RTooltip
-                        contentStyle={{
-                          background: "#0f172a",
-                          border: "1px solid #334155",
-                          color: "#e0e7ff",
-                        }}
-                      />
-                      <Bar dataKey="value">
-                        {statusData.map((s, i) => (
-                          <Cell
-                            key={s.name}
-                            fill={[GREEN, ACCENT_INDIGO, SLATE, RED][i]}
-                          />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-              <div className="rounded-xl bg-gray-900/40 p-4 shadow-sm lg:col-span-2">
-                <div className="mb-2 text-sm font-semibold text-indigo-100">
-                  Monthly Productivity Heatmap
-                </div>
-                <div className="grid grid-cols-7 gap-1">
-                  {last30.map((d, idx) => {
-                    const intensity = d.completed / heatMax;
-                    const bg = `rgba(99,102,241,${0.2 + intensity * 0.8})`;
-                    return (
+              <div className="flex flex-1 flex-col justify-center space-y-5">
+                {priorityData.map((item) => (
+                  <div key={item.name} className="space-y-2">
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="font-medium text-[var(--text-primary)]">
+                        {item.name}
+                      </span>
+                      <span className="font-mono text-[12px] tabular-nums text-[var(--text-secondary)]">
+                        {item.value} ({item.pct}%)
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-raised)]">
                       <div
-                        key={d.date}
-                        title={`${new Date(d.date).toLocaleDateString()}: ${
-                          d.completed
-                        }`}
-                        className="flex h-10 items-center justify-center rounded"
-                        style={{ background: bg, color: "#e0e7ff" }}
-                      >
-                        {new Date(d.date).getDate()}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-xl bg-gray-900/40 p-4 shadow-sm">
-              <div className="mb-2 text-sm font-semibold text-indigo-100">
-                Category Performance
-              </div>
-              {hasCategories && categoryData.length ? (
-                <div className="h-64">
-                  <ResponsiveContainer>
-                    <BarChart data={categoryData}>
-                      <CartesianGrid stroke="#334155" strokeDasharray="3 3" />
-                      <XAxis dataKey="name" stroke="#c7d2fe" />
-                      <YAxis stroke="#c7d2fe" />
-                      <RTooltip
-                        contentStyle={{
-                          background: "#0f172a",
-                          border: "1px solid #334155",
-                          color: "#e0e7ff",
+                        className="h-full rounded-full transition-[width] duration-300 ease-zen"
+                        style={{
+                          width: `${item.pct}%`,
+                          backgroundColor: item.barColor,
                         }}
                       />
-                      <Bar dataKey="value" fill={ACCENT_PURPLE} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              ) : (
-                <div className="text-xs text-indigo-200">
-                  No categories found in your tasks.
-                </div>
-              )}
-            </div>
-
-            <div className="mt-4 rounded-xl bg-indigo-900/30 p-4 text-indigo-100 shadow-sm">
-              <div className="text-sm font-medium">Insights</div>
-              <div className="mt-1 text-xs">{insight}</div>
-              {streakDays >= 7 && (
-                <div className="mt-1 text-xs">
-                  You've maintained a {streakDays}-day streak!
-                </div>
-              )}
-            </div>
-
-            {!filtered.length && (
-              <div className="mt-4 rounded-xl bg-gray-900/40 p-4 text-indigo-100 shadow-sm">
-                <div className="text-sm font-semibold">No data</div>
-                <div className="text-xs">
-                  Try adjusting the date range or add more tasks.
-                </div>
+                    </div>
+                  </div>
+                ))}
               </div>
-            )}
-          </>
-        )}
-      </div>
+            </section>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <section className="tz-surface rounded-2xl p-5">
+              <div className="mb-4">
+                <h3 className="text-[15px] font-medium text-[var(--text-primary)]">
+                  Status breakdown
+                </h3>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  Distribution across selected window
+                </p>
+              </div>
+              <div className="h-60">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={statusData}
+                    layout="vertical"
+                    margin={{ top: 4, right: 16, bottom: 0, left: 16 }}
+                  >
+                    <CartesianGrid
+                      stroke={chartPalette.grid}
+                      strokeDasharray="3 3"
+                      horizontal={false}
+                    />
+                    <XAxis
+                      type="number"
+                      stroke={chartPalette.axis}
+                      tick={{ fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={false}
+                      allowDecimals={false}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="name"
+                      stroke={chartPalette.axis}
+                      tick={{ fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={false}
+                      width={76}
+                    />
+                    <RTooltip
+                      contentStyle={{
+                        background: chartPalette.tooltipBg,
+                        border: `1px solid ${chartPalette.tooltipBorder}`,
+                        borderRadius: "8px",
+                        color: chartPalette.tooltipText,
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Bar dataKey="value" radius={[0, 4, 4, 0]}>
+                      {statusData.map((s, i) => (
+                        <Cell
+                          key={s.name}
+                          fill={
+                            [
+                              chartPalette.primary,
+                              chartPalette.warning,
+                              chartPalette.mutedSeries,
+                              chartPalette.danger,
+                            ][i]
+                          }
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </section>
+
+            <section className="tz-surface rounded-2xl p-5 lg:col-span-2">
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h3 className="text-[15px] font-medium text-[var(--text-primary)]">
+                    30-day completion rhythm
+                  </h3>
+                  <p className="text-[12px] text-[var(--text-muted)]">
+                    Daily completions over the past month
+                  </p>
+                </div>
+                <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                  Peak {heatMax}/day
+                </span>
+              </div>
+
+              <div className="grid grid-cols-6 gap-2 sm:grid-cols-10">
+                {last30.map((d) => {
+                  const ratio = d.completed / heatMax;
+                  const level =
+                    d.completed === 0
+                      ? "bg-[var(--bg-raised)] text-[var(--text-muted)]"
+                      : ratio > 0.66
+                      ? "bg-[var(--accent)] text-white"
+                      : ratio > 0.33
+                      ? "bg-[var(--accent)]/60 text-white"
+                      : "bg-[var(--accent-soft)] text-[var(--accent-ink)]";
+
+                  return (
+                    <div
+                      key={d.date}
+                      title={`${new Date(d.date).toLocaleDateString()}: ${
+                        d.completed
+                      } completed`}
+                      className={`flex h-11 flex-col items-center justify-center rounded-lg border border-[var(--border-hairline)] font-mono text-[12px] tabular-nums ${level}`}
+                    >
+                      <span>{new Date(d.date).getDate()}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+
+          {hasCategories && categoryData.length > 0 && (
+            <section className="tz-surface rounded-2xl p-5">
+              <div className="mb-4">
+                <h3 className="text-[15px] font-medium text-[var(--text-primary)]">
+                  Category performance
+                </h3>
+              </div>
+              <div className="h-60">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={categoryData}>
+                    <CartesianGrid
+                      stroke={chartPalette.grid}
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="name"
+                      stroke={chartPalette.axis}
+                      tick={{ fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      stroke={chartPalette.axis}
+                      tick={{ fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={false}
+                      allowDecimals={false}
+                    />
+                    <RTooltip
+                      contentStyle={{
+                        background: chartPalette.tooltipBg,
+                        border: `1px solid ${chartPalette.tooltipBorder}`,
+                        borderRadius: "8px",
+                        color: chartPalette.tooltipText,
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Bar
+                      dataKey="value"
+                      fill={chartPalette.primary}
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </section>
+          )}
+
+          {!filtered.length && (
+            <div className="tz-surface rounded-2xl p-8 text-center">
+              <h3 className="text-[15px] font-medium text-[var(--text-primary)]">
+                No records in this range
+              </h3>
+              <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+                Adjust the date filter or create tasks to populate analytics.
+              </p>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

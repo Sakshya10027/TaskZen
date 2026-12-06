@@ -1,65 +1,47 @@
+import { NavLink } from "react-router-dom";
+import { BarChart3, KanbanSquare, LayoutDashboard, User } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
-import { NavLink } from "react-router-dom";
+
+const MOBILE_NAV = [
+  { to: "/", label: "Tasks", icon: LayoutDashboard, end: true },
+  { to: "/board", label: "Board", icon: KanbanSquare },
+  { to: "/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/profile", label: "Profile", icon: User },
+];
 
 export default function Layout({ children }) {
   return (
-    <div className="flex min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100">
+    <div className="flex min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
       <Sidebar />
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
-          <div className="mx-auto flex max-w-md items-center justify-around px-4 py-2 text-xs">
-            <NavLink
-              to="/"
-              end
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 rounded-md px-3 py-1 ${
-                  isActive
-                    ? "text-indigo-600"
-                    : "text-gray-600 dark:text-gray-300"
-                }`
-              }
-            >
-              <span>Dashboard</span>
-            </NavLink>
-            <NavLink
-              to="/analytics"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 rounded-md px-3 py-1 ${
-                  isActive
-                    ? "text-indigo-600"
-                    : "text-gray-600 dark:text-gray-300"
-                }`
-              }
-            >
-              <span>Analytics</span>
-            </NavLink>
-            <NavLink
-              to="/board"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 rounded-md px-3 py-1 ${
-                  isActive
-                    ? "text-indigo-600"
-                    : "text-gray-600 dark:text-gray-300"
-                }`
-              }
-            >
-              <span>Kanban</span>
-            </NavLink>
-            <NavLink
-              to="/profile"
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 rounded-md px-3 py-1 ${
-                  isActive
-                    ? "text-indigo-600"
-                    : "text-gray-600 dark:text-gray-300"
-                }`
-              }
-            >
-              <span>Profile</span>
-            </NavLink>
+        <main className="flex-1 overflow-y-auto px-4 pb-24 pt-5 md:px-8 md:py-7">
+          <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+        </main>
+
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--border-hairline)] bg-[var(--bg-chrome)]/95 backdrop-blur-sm md:hidden"
+        >
+          <div className="mx-auto grid max-w-md grid-cols-4 px-2 py-1.5">
+            {MOBILE_NAV.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  `flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors duration-150 ease-zen ${
+                    isActive
+                      ? "text-[var(--accent-ink)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  }`
+                }
+              >
+                <Icon size={18} strokeWidth={1.5} />
+                <span>{label}</span>
+              </NavLink>
+            ))}
           </div>
         </nav>
       </div>

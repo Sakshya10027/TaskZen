@@ -62,9 +62,12 @@ Individuals and small teams who want a real-time, gamified task manager with Goo
 - **Completion Rewards:** Earn XP on task completion (Low = 10, Medium = 25, High = 50).
 
 ### UI
-- **Focused Dashboard:** Shows active tasks only, hiding finished ones.
-- **Kanban Board:** Columns with status badges.
-- **Accessible Navigation:** Back button on task detail view; bottom navigation on mobile.
+- **Focused Dashboard:** Active task grid with search/status/priority filters, inline task creation, and live deadline countdowns.
+- **Kanban Board (`/board`):** Three-column workflow (`To do`, `In progress`, `Done`) with live status counts and empty states.
+- **Task Detail (`/tasks/:id`):** Live timepiece countdown banner, editable schedule/priority fields, finish action, and comment thread.
+- **Analytics (`/analytics`):** Weekly productivity trends, priority breakdown, status distribution, 30-day completion heatmap, and CSV/PDF export.
+- **Design System:** Light ("Drafting Paper") and Dark ("Anodized Graphite") themes via CSS variables, `Instrument Sans` & `JetBrains Mono` (`tabular-nums`), and `lucide-react` icons.
+- **Responsive Navigation:** Desktop sidebar + topbar and a 4-tab mobile bottom bar.
 
 ---
 
@@ -73,9 +76,14 @@ Individuals and small teams who want a real-time, gamified task manager with Goo
 ### Frontend
 | Technology | Purpose |
 |------------|---------|
-| React | UI library |
-| Vite | Build tool |
-| Tailwind CSS | Styling with light/dark theme support |
+| React 18 | UI library |
+| Vite 6 | Build tool & dev server |
+| React Router v6 | Client-side routing |
+| Tailwind CSS | Utility styling & CSS token theme |
+| Lucide React | Consistent stroke iconography |
+| Recharts | Productivity & status charts |
+| jsPDF | Client-side analytics PDF export |
+| Axios | HTTP client with JWT refresh queue |
 | Socket.IO Client | Real-time task and notification sync |
 
 ### Backend
@@ -125,30 +133,43 @@ graph TD
 ## Folder Structure
 
 ```
-taskzen/
+TaskZen/
 │
 ├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── components/       # Kanban board, task cards, modals
-│   │   ├── context/          # Auth and Socket context providers
-│   │   ├── pages/            # Dashboard, Task Detail, Profile
-│   │   ├── App.jsx           # Root component and routing
-│   │   └── main.jsx          # React DOM entry
-│   ├── .env
-│   └── package.json
+│   ├── index.html
+│   ├── tailwind.config.cjs
+│   ├── vite.config.mjs
+│   ├── package.json
+│   └── src/
+│       ├── api/              # Axios client with token refresh interceptor
+│       ├── components/
+│       │   ├── layout/       # Layout, Sidebar, Topbar
+│       │   ├── tasks/        # FiltersBar, KanbanBoard, TaskCard
+│       │   └── ui/           # BrandMark, Button, NotificationBell, ToggleTheme, loaders
+│       ├── context/          # Auth, Socket, Task, and Theme providers
+│       ├── hooks/            # useAuth, useTasks
+│       ├── pages/            # Dashboard, TaskBoard, TaskDetail, Analytics, Profile, Login, Register, NotFound
+│       ├── styles/           # CSS design tokens and Tailwind entry
+│       ├── utils/            # Date formatting helpers
+│       ├── main.jsx
+│       └── router.jsx
 │
 └── backend/
-    ├── controllers/           # authController, taskController, notificationController
-    ├── models/                 # Task.js, User.js, Notification.js
-    ├── routes/                 # Express API routers
-    ├── middleware/              # JWT auth middleware
-    ├── sockets/                 # Socket.IO connection & event handlers
-    ├── jobs/                     # Overdue checker (runs every minute)
-    ├── uploads/                   # Avatar file storage
-    ├── .env
-    ├── server.js                  # Main Express + Socket.IO entry point
-    └── package.json
+    ├── uploads/              # Uploaded user avatars
+    ├── package.json
+    └── src/
+        ├── config/           # MongoDB connection
+        ├── controllers/      # authController, taskController, notificationController
+        ├── docs/             # Swagger / OpenAPI spec (/docs)
+        ├── jobs/             # Overdue checker (runs every minute)
+        ├── middleware/       # JWT auth, error handler, request validation
+        ├── models/           # Task, User, Notification Mongoose schemas
+        ├── routes/           # Express API routers
+        ├── services/         # Auth, task, and notification services
+        ├── sockets/          # Socket.IO connection & event handlers
+        ├── tests/            # Jest unit and integration tests
+        ├── utils/            # JWT, roles, and Socket.IO helpers
+        └── server.js         # Main Express + Socket.IO entry point
 ```
 
 ---
@@ -157,14 +178,17 @@ taskzen/
 
 | Folder | Purpose |
 |--------|---------|
-| `frontend/src/components` | Kanban board, task cards, and modal UI components. |
-| `frontend/src/context` | Global state for authenticated user and live socket connection. |
-| `frontend/src/pages` | Full-page views: Dashboard, Task Detail, Profile. |
-| `backend/controllers` | Business logic for auth, task, and notification requests. |
-| `backend/models` | Mongoose schemas for Task, User, and Notification collections. |
-| `backend/routes` | Express router definitions mapping URLs to controller functions. |
-| `backend/sockets` | Socket.IO connection handling and real-time event emitters. |
-| `backend/jobs` | Scheduled overdue-task checker running every minute. |
+| `frontend/src/components` | Layout shell, Kanban board, task cards, filters, and reusable UI primitives. |
+| `frontend/src/context` | Global state for auth, live socket connection, tasks, and light/dark theme. |
+| `frontend/src/pages` | Route views: Dashboard, Kanban Board, Analytics, Task Detail, Profile, Auth, and 404. |
+| `frontend/src/styles` | Dual-theme CSS custom properties and Tailwind base/component utilities. |
+| `backend/src/controllers` | HTTP handlers for auth, task, and notification endpoints. |
+| `backend/src/services` | Business logic for auth, tasks, and notifications. |
+| `backend/src/models` | Mongoose schemas for Task, User, and Notification collections. |
+| `backend/src/routes` | Express router definitions mapping URLs to controller functions. |
+| `backend/src/sockets` | Socket.IO connection handling and real-time event emitters. |
+| `backend/src/jobs` | Scheduled overdue-task checker running every minute. |
+| `backend/src/tests` | Unit (`authService.test.js`) and integration (`authRoutes.test.js`) tests. |
 | `backend/uploads` | Stored avatar images served as static files. |
 
 ---
@@ -215,7 +239,7 @@ npm install
 | Variable | Required | Description | Example |
 |----------|----------|-------------|---------|
 | `PORT` | No | Server port (default 5000) | `5000` |
-| `CLIENT_URL` | Yes | Frontend origin for CORS (scheme + host only, no path) | `http://localhost:5173` |
+| `CLIENT_URL` | Yes | Frontend origin(s) for CORS (comma-separated, scheme + host only, no path) | `http://localhost:5174,http://localhost:5175` |
 | `MONGO_URI` | Yes | MongoDB connection string | `mongodb://localhost:27017/taskzen` |
 | `JWT_ACCESS_SECRET` | Yes | Secret for signing access tokens | `replace-with-strong-secret` |
 | `JWT_REFRESH_SECRET` | Yes | Secret for signing refresh tokens | `replace-with-strong-secret` |
@@ -308,7 +332,7 @@ sequenceDiagram
 | GET | `/notifications` | List notifications for current user | Yes |
 | POST | `/notifications/read` | Mark notifications as read | Yes |
 
-**Base URL:** `http://localhost:5000`
+**Base URL:** Configured via `VITE_API_URL` (e.g., `http://localhost:5000` or `http://localhost:5001`). Interactive Swagger docs are served at `/docs`.
 
 ---
 
@@ -367,9 +391,10 @@ erDiagram
 
 ## Configuration
 
-- **Vite (`vite.config.js`)**: Configures the React plugin and dev server.
-- **Tailwind (`tailwind.config.js`)**: Light/dark theme configuration.
-- **CORS**: Configured server-side using `CLIENT_URL` — origins only (scheme + host), no paths.
+- **Vite (`frontend/vite.config.mjs`)**: Configures the React SWC plugin and dev server.
+- **Tailwind (`frontend/tailwind.config.cjs`)**: Class-based dark mode, `Instrument Sans` / `JetBrains Mono` font families, and `ease-zen` timing token.
+- **Design Tokens (`frontend/src/styles/index.css`)**: CSS variables for light and dark surfaces, hairlines, semantic colors, and typography helpers.
+- **CORS (`backend/src/server.js`)**: Configured server-side using `CLIENT_URL` (supports comma-separated origins, scheme + host only, no paths).
 
 ---
 
@@ -409,7 +434,16 @@ Generates optimized static files in the `dist/` directory.
 
 ## Testing
 
-*Testing framework setup is to be provided. Currently no unit test suites (`jest`/`vitest`) are explicitly configured.*
+Backend tests are configured with **Jest** and **Supertest**:
+
+```bash
+cd backend
+npm test
+```
+
+- Unit tests: `backend/src/tests/unit/authService.test.js`
+- Integration tests: `backend/src/tests/integration/authRoutes.test.js`
+- Frontend test script (`frontend/package.json`) is currently a placeholder for Vitest / Playwright.
 
 ---
 
@@ -460,8 +494,10 @@ Generates optimized static files in the `dist/` directory.
 |---------|----------|---------|
 | `npm run dev` | `frontend/` | Start Vite dev server |
 | `npm run build` | `frontend/` | Build production frontend |
-| `npm run dev` | `backend/` | Run backend in dev mode (hot-reload) |
+| `npm run preview` | `frontend/` | Preview production frontend build |
+| `npm run dev` | `backend/` | Run backend in dev mode (nodemon) |
 | `npm start` | `backend/` | Run backend in production mode |
+| `npm test` | `backend/` | Run backend Jest unit & integration tests |
 
 ---
 
@@ -484,7 +520,7 @@ Generates optimized static files in the `dist/` directory.
 
 ## Roadmap
 
-- [ ] Implement automated testing (Unit and E2E).
+- [ ] Expand frontend E2E / component test coverage (Vitest / Playwright).
 - [ ] Add recurring/repeating tasks.
 - [ ] Team workspaces with shared Kanban boards.
 - [ ] Push notifications beyond in-app/socket alerts.
@@ -493,7 +529,7 @@ Generates optimized static files in the `dist/` directory.
 
 ## Known Limitations
 
-- **No automated testing suite** currently in place.
+- **Frontend automated tests** are not yet configured (backend has Jest + Supertest suites).
 - **Avatar storage** relies on a mounted disk in production (Render) rather than cloud object storage.
 
 ---

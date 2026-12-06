@@ -1,17 +1,45 @@
-import { formatDate } from "../../utils/formatDate";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2, Circle, Clock, Timer } from "lucide-react";
 import axiosClient from "../../api/axiosClient";
+import { formatDate } from "../../utils/formatDate";
 
-const statusColors = {
-  todo: "bg-gray-100 text-gray-700",
-  "in-progress": "bg-amber-100 text-amber-800",
-  done: "bg-emerald-100 text-emerald-800",
+const STATUS_META = {
+  todo: {
+    label: "To do",
+    icon: Circle,
+    iconClass: "text-[var(--text-muted)]",
+  },
+  "in-progress": {
+    label: "In progress",
+    icon: Clock,
+    iconClass: "text-[var(--warning)]",
+  },
+  done: {
+    label: "Done",
+    icon: CheckCircle2,
+    iconClass: "text-[var(--positive)]",
+  },
 };
 
-const priorityColors = {
-  low: "bg-emerald-100 text-emerald-700",
-  medium: "bg-indigo-100 text-indigo-700",
-  high: "bg-rose-100 text-rose-700",
+const PRIORITY_META = {
+  high: {
+    label: "High",
+    rail: "bg-[var(--danger)]",
+    dot: "bg-[var(--danger)]",
+    text: "text-[var(--danger)]",
+  },
+  medium: {
+    label: "Medium",
+    rail: "bg-[var(--accent-ink)]",
+    dot: "bg-[var(--accent-ink)]",
+    text: "text-[var(--text-secondary)]",
+  },
+  low: {
+    label: "Low",
+    rail: "bg-[var(--border-strong)]",
+    dot: "bg-[var(--text-muted)]",
+    text: "text-[var(--text-muted)]",
+  },
 };
 
 export default function TaskCard({ task, onClick }) {
@@ -21,29 +49,10 @@ export default function TaskCard({ task, onClick }) {
     new Date(task.endDate) < new Date();
   const [timeLeft, setTimeLeft] = useState("");
   const autoStarted = useRef(false);
-  const statusEmoji = useMemo(() => {
-    if (task.status === "done") return "✅";
-    if (task.status === "in-progress") return "⏳";
-    return "📝";
-  }, [task.status]);
-  const accentBorder = useMemo(() => {
-    if (task.priority === "high") return "border-l-4 border-rose-500";
-    if (task.priority === "medium") return "border-l-4 border-indigo-500";
-    return "border-l-4 border-emerald-500";
-  }, [task.priority]);
 
-  const bgTint = useMemo(() => {
-    if (task.priority === "high") return "bg-rose-50 dark:bg-rose-900/10";
-    if (task.priority === "medium") return "bg-indigo-50 dark:bg-indigo-900/10";
-    return "bg-emerald-50 dark:bg-emerald-900/10";
-  }, [task.priority]);
-
-  const barColor = useMemo(() => {
-    if (overdue) return "bg-rose-500";
-    if (task.priority === "high") return "bg-rose-500";
-    if (task.priority === "medium") return "bg-indigo-500";
-    return "bg-emerald-500";
-  }, [task.priority, overdue]);
+  const statusMeta = STATUS_META[task.status] || STATUS_META.todo;
+  const StatusIcon = statusMeta.icon;
+  const priorityMeta = PRIORITY_META[task.priority] || PRIORITY_META.medium;
 
   const progressPercent = useMemo(() => {
     if (!task.startDate || !task.endDate || task.status === "done") return 0;
@@ -86,71 +95,120 @@ export default function TaskCard({ task, onClick }) {
       if (d > 0) str = `${d}d ${h}h`;
       else if (h > 0) str = `${h}h ${m}m`;
       else str = `${m}m ${s}s`;
-      setTimeLeft(sign >= 0 ? `Time left ${str}` : `Overdue by ${str}`);
+      setTimeLeft(sign >= 0 ? `${str} left` : `${str} overdue`);
     };
     update();
     const id = setInterval(update, 1000);
     return () => clearInterval(id);
-  }, [task.startDate, task.endDate, task.status]);
+  }, [task._id, task.startDate, task.endDate, task.status]);
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onClick?.();
+    }
+  };
+
   return (
-    <div
-      className={`group flex cursor-pointer flex-col rounded-xl border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-gray-800 ${accentBorder} ${bgTint} ${
-        overdue ? "ring-1 ring-rose-300 dark:ring-rose-500" : ""
-      }`}
+    <article
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={handleKeyDown}
+      className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-[var(--bg-surface)] p-4 pl-5 shadow-[var(--shadow-sm)] transition-[border-color,background-color] duration-150 ease-zen hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ink)] ${
+        overdue
+          ? "border-[var(--danger)]/40"
+          : "border-[var(--border-hairline)]"
+      }`}
     >
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-base">{statusEmoji}</span>
-          <h3 className="text-sm font-semibold">{task.title}</h3>
+      <span
+        aria-hidden="true"
+        className={`absolute bottom-0 left-0 top-0 w-[3px] ${
+          overdue ? "bg-[var(--danger)]" : priorityMeta.rail
+        }`}
+      />
+
+      <div className="mb-2 flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
+            <StatusIcon
+              size={16}
+              strokeWidth={1.5}
+              className={statusMeta.iconClass}
+            />
+          </span>
+          <h3 className="line-clamp-2 text-[15px] font-medium leading-snug text-[var(--text-primary)]">
+            {task.title}
+          </h3>
         </div>
-        <span
-          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${
-            statusColors[task.status]
-          }`}
-        >
-          {task.status.replace("-", " ")}
+
+        <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
+          {statusMeta.label}
         </span>
       </div>
+
       {task.description && (
-        <p className="mb-3 line-clamp-2 text-xs text-gray-600 dark:text-gray-300">
+        <p className="mb-3 line-clamp-2 pl-6 text-[13px] leading-relaxed text-[var(--text-secondary)]">
           {task.description}
         </p>
       )}
-      <div className="mb-2 h-1 w-full overflow-hidden rounded bg-gray-100 dark:bg-gray-800">
-        <div
-          className={`h-1 ${barColor}`}
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
-      <div className="mt-auto flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400">
-        <div
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-            priorityColors[task.priority]
-          }`}
-        >
-          <span>{task.priority}</span>
+
+      {task.startDate && task.endDate && task.status !== "done" && (
+        <div className="mb-3 h-[3px] w-full overflow-hidden rounded-full bg-[var(--bg-raised)]">
+          <div
+            className={`h-full rounded-full transition-[width] duration-300 ease-zen ${
+              overdue ? "bg-[var(--danger)]" : "bg-[var(--accent-ink)]"
+            }`}
+            style={{ width: `${progressPercent}%` }}
+          />
         </div>
+      )}
+
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
         <div className="flex items-center gap-2">
-          {task.dueDate && <span>Due {formatDate(task.dueDate)}</span>}
+          <span
+            className={`inline-flex items-center gap-1.5 text-[12px] font-medium ${priorityMeta.text}`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${priorityMeta.dot}`} />
+            <span>{priorityMeta.label}</span>
+          </span>
+          {task.dueDate && (
+            <>
+              <span className="text-[var(--border-strong)]">·</span>
+              <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                Due {formatDate(task.dueDate)}
+              </span>
+            </>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
           {timeLeft && (
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] ${
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums ${
                 overdue
-                  ? "bg-rose-100 text-rose-700 dark:bg-rose-900/20 dark:text-rose-200"
-                  : "bg-amber-100 text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
+                  ? "bg-[var(--danger-soft)] text-[var(--danger)]"
+                  : "bg-[var(--warning-soft)] text-[var(--warning)]"
               }`}
             >
-              {timeLeft}
+              {overdue ? (
+                <AlertCircle size={12} strokeWidth={1.75} />
+              ) : (
+                <Timer size={12} strokeWidth={1.75} />
+              )}
+              <span>{timeLeft}</span>
             </span>
           )}
           {task.assignedTo && (
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500 text-[10px] font-bold text-white">
-              {task.assignedTo.name?.[0]?.toUpperCase()}
+            <span
+              title={task.assignedTo.name}
+              className="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-raised)] font-mono text-[11px] font-medium text-[var(--text-primary)]"
+            >
+              {task.assignedTo.name?.[0]?.toUpperCase() || "U"}
             </span>
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }

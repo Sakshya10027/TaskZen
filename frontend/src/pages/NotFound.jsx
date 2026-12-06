@@ -1,17 +1,21 @@
 import { Link } from "react-router-dom";
+import BrandMark from "../components/ui/BrandMark";
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50 dark:bg-gray-900">
-      <h1 className="mb-2 text-3xl font-bold">404</h1>
-      <p className="mb-4 text-sm text-gray-500">
-        The page you are looking for could not be found.
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--bg-page)] px-6 text-center text-[var(--text-primary)]">
+      <BrandMark size={22} className="mb-6" />
+      <div className="font-mono text-[40px] font-medium leading-none tabular-nums text-[var(--text-primary)]">
+        404
+      </div>
+      <p className="mt-3 max-w-sm text-[14px] text-[var(--text-secondary)]">
+        The page you requested could not be found
       </p>
       <Link
         to="/"
-        className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white"
+        className="mt-6 inline-flex h-9 items-center justify-center rounded-lg bg-[var(--text-primary)] px-4 text-[14px] font-medium text-[var(--bg-surface)] transition-opacity duration-150 ease-zen hover:opacity-90"
       >
-        Go home
+        Back to tasks
       </Link>
     </div>
   );

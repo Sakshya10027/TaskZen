@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RotateCcw, Search } from "lucide-react";
 import Button from "../ui/Button";
 
 export default function FiltersBar({ onFilterChange, loading }) {
@@ -6,41 +7,83 @@ export default function FiltersBar({ onFilterChange, loading }) {
   const [priority, setPriority] = useState("");
   const [q, setQ] = useState("");
 
-  const apply = () => {
-    onFilterChange({ status, priority, q });
+  const hasFilters = Boolean(status || priority || q.trim());
+
+  const apply = (e) => {
+    if (e) e.preventDefault();
+    onFilterChange({ status, priority, q: q.trim() });
+  };
+
+  const reset = () => {
+    setStatus("");
+    setPriority("");
+    setQ("");
+    onFilterChange({ status: "", priority: "", q: "" });
   };
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 shadow-sm dark:bg-gray-950">
-      <input
-        placeholder="Search tasks..."
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        className="flex-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900"
-      />
-      <select
-        value={status}
-        onChange={(e) => setStatus(e.target.value)}
-        className="rounded-lg border border-gray-200 bg-gray-50 px-2 py-2 text-xs dark:border-gray-700 dark:bg-gray-900"
-      >
-        <option value="">All Status</option>
-        <option value="todo">To Do</option>
-        <option value="in-progress">In Progress</option>
-        <option value="done">Done</option>
-      </select>
-      <select
-        value={priority}
-        onChange={(e) => setPriority(e.target.value)}
-        className="rounded-lg border border-gray-200 bg-gray-50 px-2 py-2 text-xs dark:border-gray-700 dark:bg-gray-900"
-      >
-        <option value="">All Priority</option>
-        <option value="low">Low</option>
-        <option value="medium">Medium</option>
-        <option value="high">High</option>
-      </select>
-      <Button onClick={apply} disabled={loading} className="text-xs">
-        Apply
-      </Button>
-    </div>
+    <form
+      onSubmit={apply}
+      className="tz-surface flex flex-col gap-2.5 rounded-xl p-3 sm:flex-row sm:items-center"
+    >
+      <div className="relative flex-1">
+        <Search
+          size={16}
+          strokeWidth={1.5}
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+        />
+        <input
+          type="text"
+          placeholder="Search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          className="tz-input h-9 w-full pl-9 pr-3 text-[14px]"
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label="Filter by status"
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          className="tz-input h-9 px-3 text-[13px]"
+        >
+          <option value="">All status</option>
+          <option value="todo">To do</option>
+          <option value="in-progress">In progress</option>
+          <option value="done">Done</option>
+        </select>
+
+        <select
+          aria-label="Filter by priority"
+          value={priority}
+          onChange={(e) => setPriority(e.target.value)}
+          className="tz-input h-9 px-3 text-[13px]"
+        >
+          <option value="">All priority</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+        </select>
+
+        <Button type="submit" variant="secondary" size="md" disabled={loading}>
+          Apply
+        </Button>
+
+        {hasFilters && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            onClick={reset}
+            disabled={loading}
+            aria-label="Reset filters"
+          >
+            <RotateCcw size={15} strokeWidth={1.5} />
+            <span>Reset</span>
+          </Button>
+        )}
+      </div>
+    </form>
   );
 }

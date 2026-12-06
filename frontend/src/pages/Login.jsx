@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import Button from "../components/ui/Button";
+import BrandMark from "../components/ui/BrandMark";
+import ToggleTheme from "../components/ui/ToggleTheme";
 import axiosClient from "../api/axiosClient";
 
 export default function Login() {
@@ -9,16 +11,19 @@ export default function Login() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
-  const [googleReady, setGoogleReady] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
     try {
       setError("");
+      setSubmitting(true);
       await login(form.email, form.password);
       navigate("/");
     } catch (err) {
       setError(err.response?.data?.message || "Login failed");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -42,7 +47,6 @@ export default function Login() {
             }
           },
         });
-        setGoogleReady(true);
         window.google.accounts.id.renderButton(
           document.getElementById("googleBtn"),
           {
@@ -53,57 +57,97 @@ export default function Login() {
       }
     };
     tryInit();
-  }, []);
+  }, [navigate, refreshMe]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-indigo-50 via-slate-50 to-slate-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-950">
-        <h1 className="mb-2 text-xl font-bold">Sign in</h1>
-        <p className="mb-4 text-sm text-gray-500">
-          Manage tasks in real-time with your team.
-        </p>
-        <div id="googleBtn" className="mb-3"></div>
-        <form onSubmit={submit} className="space-y-3">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-gray-500">
-              Email
-            </label>
-            <input
-              type="email"
-              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900"
-              value={form.email}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, email: e.target.value }))
-              }
-              required
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-gray-500">
-              Password
-            </label>
-            <input
-              type="password"
-              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900"
-              value={form.password}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, password: e.target.value }))
-              }
-              required
-            />
-          </div>
-          {error && <div className="text-xs text-rose-500">{error}</div>}
-          <Button type="submit" className="w-full">
+    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
+      <header className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
+        <BrandMark size={20} />
+        <ToggleTheme />
+      </header>
+
+      <main className="mx-auto grid max-w-5xl grid-cols-1 items-center gap-10 px-6 py-10 md:grid-cols-2 md:py-20">
+        <div className="space-y-4">
+          <h1 className="text-[36px] font-medium leading-[1.1] tracking-[-0.02em] text-[var(--text-primary)] sm:text-[42px]">
+            Stay on top of live deadlines without the clutter
+          </h1>
+          <p className="max-w-md text-[15px] leading-relaxed text-[var(--text-secondary)]">
+            TaskZen pairs real-time task sync, Kanban boards, and live
+            countdown timers in a calm workspace.
+          </p>
+        </div>
+
+        <div className="tz-surface mx-auto w-full max-w-md rounded-2xl p-6 sm:p-7">
+          <h2 className="text-[20px] font-medium text-[var(--text-primary)]">
             Sign in
-          </Button>
-        </form>
-        <p className="mt-4 text-center text-xs text-gray-500">
-          No account?{" "}
-          <Link to="/register" className="font-medium text-indigo-600">
-            Sign up
-          </Link>
-        </p>
-      </div>
+          </h2>
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+            Continue to your TaskZen workspace
+          </p>
+
+          <div id="googleBtn" className="mt-5 empty:hidden" />
+
+          <form onSubmit={submit} className="mt-5 space-y-4">
+            <div>
+              <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                Email
+              </label>
+              <input
+                type="email"
+                placeholder="you@example.com"
+                className="tz-input h-10 w-full px-3 text-[14px]"
+                value={form.email}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, email: e.target.value }))
+                }
+                required
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                Password
+              </label>
+              <input
+                type="password"
+                placeholder="Enter password"
+                className="tz-input h-10 w-full px-3 text-[14px]"
+                value={form.password}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, password: e.target.value }))
+                }
+                required
+              />
+            </div>
+
+            {error && (
+              <div className="rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-2 text-[13px] text-[var(--danger)]">
+                {error}
+              </div>
+            )}
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={submitting}
+            >
+              {submitting ? "Signing in..." : "Sign in"}
+            </Button>
+          </form>
+
+          <p className="mt-5 text-center text-[13px] text-[var(--text-secondary)]">
+            No account?{" "}
+            <Link
+              to="/register"
+              className="font-medium text-[var(--accent-ink)] hover:underline"
+            >
+              Create one
+            </Link>
+          </p>
+        </div>
+      </main>
     </div>
   );
 }

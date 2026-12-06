@@ -1,5 +1,16 @@
-import { useEffect, useState, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  MessageSquare,
+  Pencil,
+  Send,
+  Timer,
+  Trash2,
+  X,
+} from "lucide-react";
 import axiosClient from "../api/axiosClient";
 import LoadingSkeleton from "../components/ui/LoadingSkeleton";
 import Button from "../components/ui/Button";
@@ -16,6 +27,7 @@ export default function TaskDetail() {
   const [comment, setComment] = useState("");
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
+  const [editError, setEditError] = useState("");
   const [editForm, setEditForm] = useState({
     title: "",
     description: "",
@@ -23,32 +35,32 @@ export default function TaskDetail() {
     priority: "medium",
     dueDate: "",
     startTime: "",
-    endDate: "",
     endTime: "",
   });
   const [saving, setSaving] = useState(false);
-  const startTimeRef = useRef(null);
-  const endTimeRef = useRef(null);
 
   const fetchTask = async () => {
-    const { data } = await axiosClient.get(`/tasks/${id}`);
-    setTask(data);
-    setEditForm({
-      title: data.title || "",
-      description: data.description || "",
-      status: data.status || "todo",
-      priority: data.priority || "medium",
-      dueDate: data.dueDate
-        ? new Date(data.dueDate).toISOString().slice(0, 10)
-        : "",
-      startTime: data.startDate
-        ? new Date(data.startDate).toISOString().slice(11, 16)
-        : "",
-      endTime: data.endDate
-        ? new Date(data.endDate).toISOString().slice(11, 16)
-        : "",
-    });
-    setLoading(false);
+    try {
+      const { data } = await axiosClient.get(`/tasks/${id}`);
+      setTask(data);
+      setEditForm({
+        title: data.title || "",
+        description: data.description || "",
+        status: data.status || "todo",
+        priority: data.priority || "medium",
+        dueDate: data.dueDate
+          ? new Date(data.dueDate).toISOString().slice(0, 10)
+          : "",
+        startTime: data.startDate
+          ? new Date(data.startDate).toISOString().slice(11, 16)
+          : "",
+        endTime: data.endDate
+          ? new Date(data.endDate).toISOString().slice(11, 16)
+          : "",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const addComment = async (e) => {
@@ -63,6 +75,7 @@ export default function TaskDetail() {
 
   const saveUpdates = async (e) => {
     e.preventDefault();
+    setEditError("");
     setSaving(true);
     try {
       const updates = {
@@ -89,6 +102,7 @@ export default function TaskDetail() {
         updates.endDate &&
         new Date(updates.endDate) <= new Date(updates.startDate)
       ) {
+        setEditError("End time must be after start time");
         setSaving(false);
         return;
       }
@@ -96,6 +110,8 @@ export default function TaskDetail() {
       setTask(data);
       setTasks((prev) => prev.map((t) => (t._id === data._id ? data : t)));
       setEditing(false);
+    } catch (err) {
+      setEditError(err.response?.data?.message || "Could not save changes");
     } finally {
       setSaving(false);
     }
@@ -140,230 +156,402 @@ export default function TaskDetail() {
       setTimeLeft(sign >= 0 ? `Time left ${str}` : `Overdue by ${str}`);
     };
     update();
-    const id = setInterval(update, 1000);
-    return () => clearInterval(id);
+    const timerId = setInterval(update, 1000);
+    return () => clearInterval(timerId);
   }, [task?.endDate, task?.status]);
 
-  if (loading) return <LoadingSkeleton className="h-64" />;
-  if (!task) return <div>Task not found</div>;
+  const overdue =
+    task?.endDate &&
+    task?.status !== "done" &&
+    new Date(task.endDate) < new Date();
+
+  const progressPercent = useMemo(() => {
+    if (!task?.startDate || !task?.endDate || task?.status === "done") return 0;
+    const start = new Date(task.startDate).getTime();
+    const end = new Date(task.endDate).getTime();
+    const now = Date.now();
+    if (end <= start) return 100;
+    return Math.max(
+      0,
+      Math.min(100, Math.round(((now - start) / (end - start)) * 100))
+    );
+  }, [task?.startDate, task?.endDate, task?.status]);
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <LoadingSkeleton className="h-10 w-32" />
+        <LoadingSkeleton className="h-72 rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (!task) {
+    return (
+      <div className="tz-surface mx-auto max-w-xl rounded-2xl p-8 text-center">
+        <h2 className="text-[18px] font-medium text-[var(--text-primary)]">
+          Task not found
+        </h2>
+        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+          It may have been deleted or moved.
+        </p>
+        <Button
+          variant="secondary"
+          size="md"
+          className="mt-4"
+          onClick={() => navigate("/")}
+        >
+          Back to tasks
+        </Button>
+      </div>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-3xl rounded-xl bg-white p-4 shadow-sm dark:bg-gray-950" style={{ fontFamily: 'Inter, sans-serif' }}>
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items_center gap-2">
-          <Button
-            onClick={() => navigate(-1)}
-            className="text-xs bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-          >
-            Back
-          </Button>
-          <h1 className="text-xl font-semibold">{task.title}</h1>
-        </div>
-        <div className="flex gap-2">
-          <Button onClick={() => setEditing((e) => !e)} className="text-xs">
-            {editing ? "Cancel" : "Edit"}
-          </Button>
-          <Button
-            onClick={deleteTask}
-            className="text-xs bg-rose-600 hover:bg-rose-700"
-          >
-            Delete
-          </Button>
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="ghost" size="sm" onClick={() => navigate(-1)}>
+          <ArrowLeft size={15} strokeWidth={1.5} />
+          <span>Back</span>
+        </Button>
+
+        <div className="flex flex-wrap items-center gap-2">
           {task.status !== "done" && (
-            <Button
-              onClick={finishTask}
-              className="text-xs bg-emerald-600 hover:bg-emerald-700"
-            >
-              Finish Task
+            <Button variant="positive" size="sm" onClick={finishTask}>
+              <Check size={15} strokeWidth={1.75} />
+              <span>Finish task</span>
             </Button>
           )}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setEditError("");
+              setEditing((e) => !e);
+            }}
+          >
+            {editing ? (
+              <>
+                <X size={15} strokeWidth={1.5} />
+                <span>Cancel</span>
+              </>
+            ) : (
+              <>
+                <Pencil size={15} strokeWidth={1.5} />
+                <span>Edit</span>
+              </>
+            )}
+          </Button>
+          <Button variant="danger" size="sm" onClick={deleteTask}>
+            <Trash2 size={15} strokeWidth={1.5} />
+            <span>Delete</span>
+          </Button>
         </div>
       </div>
-      {!editing && (
-        <p className="mb-3 text-sm text-gray-500">{task.description}</p>
-      )}
-      {editing && (
-        <form onSubmit={saveUpdates} className="mb-4 grid gap-2 md:grid-cols-2">
-          <input
-            placeholder="Title"
-            value={editForm.title}
-            onChange={(e) =>
-              setEditForm((f) => ({ ...f, title: e.target.value }))
-            }
-            className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 md:col-span-2"
-          />
-          <textarea
-            placeholder="Description"
-            value={editForm.description}
-            onChange={(e) =>
-              setEditForm((f) => ({ ...f, description: e.target.value }))
-            }
-            className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 md:col-span-2"
-          />
-          <select
-            value={editForm.status}
-            onChange={(e) =>
-              setEditForm((f) => ({ ...f, status: e.target.value }))
-            }
-            className="rounded-lg border border-gray-200 bg-gray-50 px-2 py-2 text-xs dark:border-gray-700 dark:bg-gray-900"
-          >
-            <option value="todo">To Do</option>
-            <option value="in-progress">In Progress</option>
-            <option value="done">Done</option>
-          </select>
-          <select
-            value={editForm.priority}
-            onChange={(e) =>
-              setEditForm((f) => ({ ...f, priority: e.target.value }))
-            }
-            className="rounded-lg border border-gray-200 bg-gray-50 px-2 py-2 text-xs dark:border-gray-700 dark:bg-gray-900"
-          >
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-          </select>
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={editForm.dueDate}
-              onChange={(e) =>
-                setEditForm((f) => ({ ...f, dueDate: e.target.value }))
-              }
-              placeholder="set date"
-              onFocus={(e) => (e.target.type = "date")}
-              onBlur={(e) => {
-                if (!e.target.value) e.target.type = "text";
-              }}
-              className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900"
-            />
-            <input
-              ref={startTimeRef}
-              type="text"
-              value={editForm.startTime}
-              onChange={(e) =>
-                setEditForm((f) => ({ ...f, startTime: e.target.value }))
-              }
-              placeholder="set start time"
-              onFocus={(e) => (e.target.type = "time")}
-              onBlur={(e) => {
-                if (!e.target.value) e.target.type = "text";
-              }}
-              className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900"
-            />
-            <Button
-              type="button"
-              onClick={() => {
-                if (startTimeRef.current) {
-                  startTimeRef.current.blur();
-                  startTimeRef.current.type = "text";
-                }
-              }}
-              className="text-xs bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-            >
-              Apply
-            </Button>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <input
-              ref={endTimeRef}
-              type="text"
-              value={editForm.endTime}
-              onChange={(e) =>
-                setEditForm((f) => ({ ...f, endTime: e.target.value }))
-              }
-              placeholder="set end time"
-              onFocus={(e) => (e.target.type = "time")}
-              onBlur={(e) => {
-                if (!e.target.value) e.target.type = "text";
-              }}
-              className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900"
-            />
-            <Button
-              type="button"
-              onClick={() => {
-                if (endTimeRef.current) {
-                  endTimeRef.current.blur();
-                  endTimeRef.current.type = "text";
-                }
-              }}
-              className="text-xs bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-            >
-              Apply
-            </Button>
-          </div>
-          <div className="md:col-span-2">
-            <Button
-              type="submit"
-              disabled={saving || !editForm.title.trim()}
-              className="text-xs"
-            >
-              {saving ? "Saving..." : "Save Changes"}
-            </Button>
-          </div>
-        </form>
-      )}
-      <div className="mb-4 grid grid-cols-2 gap-2 text-xs text-gray-500">
-        <div>Status: {task.status}</div>
-        <div>Priority: {task.priority}</div>
-        <div>Assigned to: {task.assignedTo?.name || "Unassigned"}</div>
-        <div>
-          Due:{" "}
-          {task.dueDate ? new Date(task.dueDate).toLocaleDateString() : "-"}
-        </div>
-        <div>
-          Start:{" "}
-          {task.startDate ? new Date(task.startDate).toLocaleTimeString() : "-"}
-        </div>
-        <div>
-          End:{" "}
-          {task.endDate ? new Date(task.endDate).toLocaleTimeString() : "-"}
-        </div>
+      <section className="tz-surface rounded-2xl p-6">
+        {!editing ? (
+          <>
+            <h2 className="text-[24px] font-medium leading-tight tracking-[-0.01em] text-[var(--text-primary)]">
+              {task.title}
+            </h2>
+            {task.description && (
+              <p className="mt-2.5 text-[14px] leading-relaxed text-[var(--text-secondary)]">
+                {task.description}
+              </p>
+            )}
+          </>
+        ) : (
+          <form onSubmit={saveUpdates} className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                  Title
+                </label>
+                <input
+                  type="text"
+                  placeholder="Task title"
+                  value={editForm.title}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, title: e.target.value }))
+                  }
+                  required
+                  className="tz-input h-9 w-full px-3 text-[14px]"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                  Description
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Task details"
+                  value={editForm.description}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, description: e.target.value }))
+                  }
+                  className="tz-input w-full px-3 py-2 text-[14px]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                  Status
+                </label>
+                <select
+                  value={editForm.status}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, status: e.target.value }))
+                  }
+                  className="tz-input h-9 w-full px-3 text-[13px]"
+                >
+                  <option value="todo">To do</option>
+                  <option value="in-progress">In progress</option>
+                  <option value="done">Done</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                  Priority
+                </label>
+                <select
+                  value={editForm.priority}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, priority: e.target.value }))
+                  }
+                  className="tz-input h-9 w-full px-3 text-[13px]"
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                  Due date
+                </label>
+                <input
+                  type="date"
+                  value={editForm.dueDate}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, dueDate: e.target.value }))
+                  }
+                  className="tz-input h-9 w-full px-3 font-mono text-[13px]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                    Start time
+                  </label>
+                  <input
+                    type="time"
+                    value={editForm.startTime}
+                    onChange={(e) =>
+                      setEditForm((f) => ({ ...f, startTime: e.target.value }))
+                    }
+                    className="tz-input h-9 w-full px-3 font-mono text-[13px]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                    End time
+                  </label>
+                  <input
+                    type="time"
+                    value={editForm.endTime}
+                    onChange={(e) =>
+                      setEditForm((f) => ({ ...f, endTime: e.target.value }))
+                    }
+                    className="tz-input h-9 w-full px-3 font-mono text-[13px]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {editError && (
+              <p className="text-[13px] text-[var(--danger)]">{editError}</p>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="submit"
+                variant="accent"
+                size="md"
+                disabled={saving || !editForm.title.trim()}
+              >
+                {saving ? "Saving..." : "Save changes"}
+              </Button>
+            </div>
+          </form>
+        )}
+
         {timeLeft && (
           <div
-            className={
-              (new Date(task.endDate) < new Date() && task.status !== "done"
-                ? "text-rose-600"
-                : "text-amber-700") + " col-span-2 text-xl font-bold"
-            }
+            className={`mt-5 rounded-xl border p-4 ${
+              overdue
+                ? "border-[var(--danger)]/30 bg-[var(--danger-soft)]"
+                : "border-[var(--warning)]/30 bg-[var(--warning-soft)]"
+            }`}
           >
-            {timeLeft}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                {overdue ? (
+                  <AlertCircle
+                    size={18}
+                    strokeWidth={1.75}
+                    className="text-[var(--danger)]"
+                  />
+                ) : (
+                  <Timer
+                    size={18}
+                    strokeWidth={1.75}
+                    className="text-[var(--warning)]"
+                  />
+                )}
+                <span
+                  className={`font-mono text-[20px] font-medium tabular-nums ${
+                    overdue ? "text-[var(--danger)]" : "text-[var(--warning)]"
+                  }`}
+                >
+                  {timeLeft}
+                </span>
+              </div>
+              {task.startDate && task.endDate && (
+                <span className="font-mono text-[12px] tabular-nums text-[var(--text-secondary)]">
+                  {progressPercent}% elapsed
+                </span>
+              )}
+            </div>
+            {task.startDate && task.endDate && (
+              <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]/70">
+                <div
+                  className={`h-full rounded-full ${
+                    overdue ? "bg-[var(--danger)]" : "bg-[var(--warning)]"
+                  }`}
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+            )}
           </div>
         )}
-      </div>
-      <div className="mb-4">
-        <h2 className="mb-2 text-sm font-semibold">Comments</h2>
-        <div className="mb-3 space-y-2 text-xs">
+
+        <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-[var(--border-hairline)] pt-5 sm:grid-cols-3">
+          <div>
+            <dt className="text-[12px] text-[var(--text-muted)]">Status</dt>
+            <dd className="mt-1 text-[14px] font-medium capitalize text-[var(--text-primary)]">
+              {task.status.replace("-", " ")}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[12px] text-[var(--text-muted)]">Priority</dt>
+            <dd className="mt-1 text-[14px] font-medium capitalize text-[var(--text-primary)]">
+              {task.priority}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[12px] text-[var(--text-muted)]">
+              Assigned to
+            </dt>
+            <dd className="mt-1 text-[14px] font-medium text-[var(--text-primary)]">
+              {task.assignedTo?.name || "Unassigned"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[12px] text-[var(--text-muted)]">Due date</dt>
+            <dd className="mt-1 font-mono text-[13px] tabular-nums text-[var(--text-primary)]">
+              {task.dueDate ? new Date(task.dueDate).toLocaleDateString() : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[12px] text-[var(--text-muted)]">Start time</dt>
+            <dd className="mt-1 font-mono text-[13px] tabular-nums text-[var(--text-primary)]">
+              {task.startDate
+                ? new Date(task.startDate).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[12px] text-[var(--text-muted)]">End time</dt>
+            <dd className="mt-1 font-mono text-[13px] tabular-nums text-[var(--text-primary)]">
+              {task.endDate
+                ? new Date(task.endDate).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : "—"}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="tz-surface rounded-2xl p-6">
+        <div className="mb-4 flex items-center gap-2">
+          <MessageSquare
+            size={16}
+            strokeWidth={1.5}
+            className="text-[var(--text-muted)]"
+          />
+          <h3 className="text-[15px] font-medium text-[var(--text-primary)]">
+            Comments
+          </h3>
+          <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+            {task.comments?.length ?? 0}
+          </span>
+        </div>
+
+        <div className="mb-4 space-y-2.5">
           {task.comments?.length === 0 && (
-            <div className="text-gray-400">No comments yet.</div>
+            <div className="rounded-xl border border-dashed border-[var(--border-hairline)] px-4 py-6 text-center text-[13px] text-[var(--text-muted)]">
+              No comments yet
+            </div>
           )}
           {task.comments?.map((c) => (
             <div
               key={c._id}
-              className="rounded-lg bg-gray-50 px-3 py-2 dark:bg-gray-900"
+              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-raised)]/50 px-3.5 py-2.5"
             >
-              <div className="mb-1 text-[11px] font-semibold">
-                {c.author?.name || "User"}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-medium text-[var(--text-primary)]">
+                  {c.author?.name || "User"}
+                </span>
+                <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                  {new Date(c.createdAt).toLocaleString()}
+                </span>
               </div>
-              <div>{c.text}</div>
-              <div className="mt-1 text-[10px] text-gray-400">
-                {new Date(c.createdAt).toLocaleString()}
-              </div>
+              <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                {c.text}
+              </p>
             </div>
           ))}
         </div>
+
         <form onSubmit={addComment} className="flex gap-2">
           <input
+            type="text"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Add a comment..."
-            className="flex-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900"
+            placeholder="Add a comment"
+            className="tz-input h-9 flex-1 px-3 text-[13px]"
           />
-          <Button type="submit" className="text-xs">
-            Send
+          <Button
+            type="submit"
+            variant="primary"
+            size="md"
+            disabled={!comment.trim()}
+          >
+            <Send size={14} strokeWidth={1.5} />
+            <span>Send</span>
           </Button>
         </form>
-      </div>
+      </section>
     </div>
   );
 }
