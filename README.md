@@ -1,70 +1,239 @@
+<div align="center">
+
 # TaskZen
 
-A full-stack, real-time task manager built with Node.js, Express, MongoDB, Socket.IO, and React (Vite). It supports Google login, profile avatars, due dates with time, live countdowns, XP rewards, overdue notifications with sound, and a clean dashboard/Kanban interface.
+A full-stack, real-time task manager with Google login, live countdowns, XP rewards, and overdue notifications.
+
+![React](https://img.shields.io/badge/REACT-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![Node.js](https://img.shields.io/badge/NODE.JS-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MONGODB-4EA94B?style=for-the-badge&logo=mongodb&logoColor=white)
+![Socket.IO](https://img.shields.io/badge/SOCKET.IO-010101?style=for-the-badge&logo=socketdotio&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/TAILWIND_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
+![License](https://img.shields.io/badge/LICENSE-MIT-007EC6?style=for-the-badge&labelColor=555555)
+
+<br />
+
+[Live Demo](#) · [Documentation](#overview) · [Report Bug](#) · [Request Feature](#)
+
+</div>
+
+**Current Version:** 1.0.0
+**Project Status:** Development / Production-Ready
+
+---
+
+## Overview
+
+**What the project does:**
+TaskZen is a real-time task management platform combining a Kanban-style dashboard, live overdue countdowns, and gamified XP rewards, with Socket.IO powering instant task and notification updates.
+
+**Why it was built & Problem it solves:**
+Most task managers are either too simple (no real-time feedback) or too heavy (enterprise PM tools). TaskZen fills the gap with lightweight, live-updating task tracking that keeps users engaged through XP rewards and instant overdue alerts.
+
+**Target users:**
+Individuals and small teams who want a real-time, gamified task manager with Google login and a clean Kanban interface.
+
+**Key capabilities:**
+- Real-time task and notification sync via Socket.IO.
+- Live "Time left / Overdue by" countdowns with auto-highlighting.
+- XP rewards on task completion, scaled by priority.
+- Google Identity Services login alongside traditional email/password auth.
+
+---
 
 ## Features
-- Authentication: Email/password and Google Identity Services
-- Profile: Avatar upload with preview, persistent across sessions
-- Tasks:
-  - Create with date and time for due date
-  - Edit and “Finish Task” action
-  - Live “Time left / Overdue by” countdown
-  - Overdue tasks auto-highlight in red
-- Notifications:
-  - Real-time notifications via Socket.IO
-  - Overdue check every minute (server-side)
-  - Beep sound on new notifications (client-side)
-- XP System:
-  - Earn XP on task completion (low=10, medium=25, high=50)
-- UI:
-  - Dashboard shows active tasks only
-  - Kanban board with columns and badges
-  - Accessible Back button on task detail
+
+### Authentication & Profile
+- **Authentication:** Email/password and Google Identity Services login.
+- **Profile:** Avatar upload with preview, persistent across sessions.
+
+### Tasks
+- **Create with Due Date & Time:** Full date-time due date support.
+- **Edit & Finish Task:** Update tasks or mark them complete via a dedicated action.
+- **Live Countdown:** Real-time "Time left / Overdue by" display.
+- **Auto-Highlighting:** Overdue tasks visually flagged in red.
+
+### Notifications
+- **Real-Time Delivery:** Socket.IO pushes notifications instantly.
+- **Server-Side Overdue Checks:** Runs every minute to detect overdue tasks.
+- **Audio Alerts:** Client-side beep sound on new notifications.
+
+### XP System
+- **Completion Rewards:** Earn XP on task completion (Low = 10, Medium = 25, High = 50).
+
+### UI
+- **Focused Dashboard:** Shows active tasks only, hiding finished ones.
+- **Kanban Board:** Columns with status badges.
+- **Accessible Navigation:** Back button on task detail view; bottom navigation on mobile.
+
+---
 
 ## Tech Stack
-- Backend: Node.js, Express, MongoDB (Mongoose), Socket.IO
-- Frontend: React, Vite, TailwindCSS
-- Auth: JWT access/refresh tokens, Google Identity Services
 
-## Getting Started
-### Prerequisites
-- Node.js 18+
-- MongoDB (local or cloud)
+### Frontend
+| Technology | Purpose |
+|------------|---------|
+| React | UI library |
+| Vite | Build tool |
+| Tailwind CSS | Styling with light/dark theme support |
+| Socket.IO Client | Real-time task and notification sync |
 
-### Clone and Install
+### Backend
+| Technology | Purpose |
+|------------|---------|
+| Node.js | JavaScript runtime |
+| Express.js | API framework |
+| Mongoose | MongoDB ODM |
+| Socket.IO | Real-time bidirectional events |
+| JWT (access/refresh) | Authentication |
+
+### External APIs & Tools
+| Service | Purpose |
+|---------|---------|
+| Google Identity Services | Google OAuth login |
+| MongoDB Atlas | Cloud database |
+
+---
+
+## Project Architecture
+
+The application uses a **Client-Server Architecture** with a persistent WebSocket layer for real-time updates.
+
+```mermaid
+graph TD
+    Client[React/Vite Frontend] -->|REST API Requests| API[Express API]
+    Client <-->|WebSocket| Socket[Socket.IO Server]
+
+    API -->|Auth| AuthController
+    API -->|Tasks| TaskController
+    API -->|Notifications| NotificationController
+
+    AuthController --> DB[(MongoDB)]
+    TaskController --> DB
+    NotificationController --> DB
+
+    TaskController -->|Emits| Socket
+    Cron(Overdue Checker - runs every minute) --> TaskController
+    Socket -->|task:*, notification:new| Client
+```
+
+- **Client:** Renders the dashboard/Kanban UI, maintains a live WebSocket connection, and plays audio alerts on new notifications.
+- **Server:** Exposes REST endpoints, runs a per-minute overdue checker, and emits real-time events to per-user Socket.IO rooms (not globally).
+
+---
+
+## Folder Structure
+
+```
+taskzen/
+│
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   │   ├── components/       # Kanban board, task cards, modals
+│   │   ├── context/          # Auth and Socket context providers
+│   │   ├── pages/            # Dashboard, Task Detail, Profile
+│   │   ├── App.jsx           # Root component and routing
+│   │   └── main.jsx          # React DOM entry
+│   ├── .env
+│   └── package.json
+│
+└── backend/
+    ├── controllers/           # authController, taskController, notificationController
+    ├── models/                 # Task.js, User.js, Notification.js
+    ├── routes/                 # Express API routers
+    ├── middleware/              # JWT auth middleware
+    ├── sockets/                 # Socket.IO connection & event handlers
+    ├── jobs/                     # Overdue checker (runs every minute)
+    ├── uploads/                   # Avatar file storage
+    ├── .env
+    ├── server.js                  # Main Express + Socket.IO entry point
+    └── package.json
+```
+
+---
+
+## Folder Explanation
+
+| Folder | Purpose |
+|--------|---------|
+| `frontend/src/components` | Kanban board, task cards, and modal UI components. |
+| `frontend/src/context` | Global state for authenticated user and live socket connection. |
+| `frontend/src/pages` | Full-page views: Dashboard, Task Detail, Profile. |
+| `backend/controllers` | Business logic for auth, task, and notification requests. |
+| `backend/models` | Mongoose schemas for Task, User, and Notification collections. |
+| `backend/routes` | Express router definitions mapping URLs to controller functions. |
+| `backend/sockets` | Socket.IO connection handling and real-time event emitters. |
+| `backend/jobs` | Scheduled overdue-task checker running every minute. |
+| `backend/uploads` | Stored avatar images served as static files. |
+
+---
+
+## File Explanation
+
+- **`server.js`**: Backend entry point. Sets up Express, CORS (scoped to `CLIENT_URL`), MongoDB connection, Socket.IO, and route registration.
+- **`sockets/`**: Authenticates Socket.IO connections using the JWT access token and joins users to per-user rooms.
+- **`jobs/overdueChecker.js`**: Runs every minute server-side, flags overdue tasks, and emits `task_overdue` notifications.
+- **`middleware/auth.js`**: Verifies the JWT access token on protected REST routes.
+- **`main.jsx`**: Frontend entry point that mounts the React app.
+
+---
+
+## Prerequisites
+
+- **Node.js**: v18.x or higher
+- **MongoDB**: Local instance or cloud (Atlas)
+- **Google OAuth Client ID**: For Google Identity Services login
+
+---
+
+## Installation Guide
+
+**1. Clone repository**
 ```bash
-# Backend
+git clone https://github.com/Sakshya10027/taskzen.git
+cd taskzen
+```
+
+**2. Setup Backend**
+```bash
 cd backend
 npm install
+```
 
-# Frontend
+**3. Setup Frontend**
+```bash
 cd ../frontend
 npm install
 ```
 
-### Environment Variables
-Create the following `.env` files.
+---
 
-Backend `.env`:
-```
-PORT=5000
-CLIENT_URL=http://localhost:5173
-MONGO_URI=mongodb://localhost:27017/taskzen
-JWT_ACCESS_SECRET=replace-with-strong-secret
-JWT_REFRESH_SECRET=replace-with-strong-secret
-JWT_ACCESS_EXPIRES_IN=15m
-JWT_REFRESH_EXPIRES_IN=7d
-GOOGLE_CLIENT_ID=your-google-oauth-client-id
-```
+## Environment Variables
 
-Frontend `.env`:
-```
-VITE_API_URL=http://localhost:5000
-VITE_GOOGLE_CLIENT_ID=your-google-oauth-client-id
-```
+### Backend (`backend/.env`)
+| Variable | Required | Description | Example |
+|----------|----------|-------------|---------|
+| `PORT` | No | Server port (default 5000) | `5000` |
+| `CLIENT_URL` | Yes | Frontend origin for CORS (scheme + host only, no path) | `http://localhost:5173` |
+| `MONGO_URI` | Yes | MongoDB connection string | `mongodb://localhost:27017/taskzen` |
+| `JWT_ACCESS_SECRET` | Yes | Secret for signing access tokens | `replace-with-strong-secret` |
+| `JWT_REFRESH_SECRET` | Yes | Secret for signing refresh tokens | `replace-with-strong-secret` |
+| `JWT_ACCESS_EXPIRES_IN` | No | Access token lifetime | `15m` |
+| `JWT_REFRESH_EXPIRES_IN` | No | Refresh token lifetime | `7d` |
+| `GOOGLE_CLIENT_ID` | Yes | Google OAuth Client ID | `your-google-oauth-client-id` |
 
-### Run
-Open two terminals and start the servers:
+### Frontend (`frontend/.env`)
+| Variable | Required | Description | Example |
+|----------|----------|-------------|---------|
+| `VITE_API_URL` | Yes | Target backend API URL | `http://localhost:5000` |
+| `VITE_GOOGLE_CLIENT_ID` | Yes | Google OAuth Client ID | `your-google-oauth-client-id` |
+
+---
+
+## Running the Project
+
+**Development Mode**
 ```bash
 # Terminal 1 (backend)
 cd backend
@@ -74,92 +243,277 @@ npm run dev
 cd frontend
 npm run dev
 ```
-- Backend defaults to `http://localhost:5000`
-- Frontend dev server prints its URL (commonly `http://localhost:5173`)
+- Backend defaults to `http://localhost:5000`.
+- Frontend dev server prints its URL (commonly `http://localhost:5173`).
+
+**Production Mode**
+- Backend: `npm start`.
+- Frontend: `npm run build` (outputs to `dist/`), served via Vercel or a static host.
 
 ### Google Login Setup
-- Create a Web OAuth Client in Google Cloud Console
-- Add the frontend origin and authorized redirect (Google Identity Services uses One Tap/JWT callback)
-- Use the Client ID in both backend and frontend `.env`
+1. Create a Web OAuth Client in Google Cloud Console.
+2. Add the frontend origin as an Authorized JavaScript origin (Google Identity Services uses One Tap / JWT callback).
+3. Use the same Client ID in both backend and frontend `.env` files.
 
-## API Summary
-Base URL: `http://localhost:5000`
+---
 
-Auth
-- `POST /auth/register` — Register
-- `POST /auth/login` — Login
-- `POST /auth/refresh` — Refresh tokens
-- `POST /auth/google` — Login with Google ID token
-- `GET /auth/me` — Current user (requires `Authorization: Bearer <token>`)
-- `PUT /auth/profile/avatar` — Upload avatar (multipart `avatar`)
+## Application Workflow
 
-Tasks
-- `GET /tasks` — List tasks (query: `status`, `priority`, `q`, `dueFrom`, `dueTo`)
-- `POST /tasks` — Create task
-- `GET /tasks/:id` — Get task
-- `PUT /tasks/:id` — Update task (use `status: "done"` to finish)
-- `DELETE /tasks/:id` — Delete task
-- `POST /tasks/:id/comments` — Add comment
+**Authentication Flow**
+```mermaid
+sequenceDiagram
+    Client->>API: POST /auth/login {email, password}
+    API->>Database: Find user by email
+    Database-->>API: User Document
+    API->>API: Verify password, issue JWT access + refresh tokens
+    API-->>Client: Access Token + Refresh Token + User Object
+    Client->>Socket: Connect with auth.token
+    Socket-->>Client: Joined user room
+```
 
-Notifications
-- `GET /notifications` — List notifications for current user
-- `POST /notifications/read` — Mark notifications as read
+**Overdue Notification Flow**
+1. `jobs/overdueChecker.js` runs every minute on the server.
+2. It queries tasks past their due date that aren't marked done.
+3. A `task_overdue` notification is created and saved to MongoDB.
+4. The server emits a `notification:new` event to the relevant user's Socket.IO room.
+5. The client receives the event, plays a beep sound, and updates the UI.
+
+---
+
+## API Documentation
+
+### Auth
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| POST | `/auth/register` | Register new user | No |
+| POST | `/auth/login` | Login user | No |
+| POST | `/auth/refresh` | Refresh access token | No |
+| POST | `/auth/google` | Login with Google ID token | No |
+| GET | `/auth/me` | Get current user | Yes |
+| PUT | `/auth/profile/avatar` | Upload avatar (multipart `avatar`) | Yes |
+
+### Tasks
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/tasks` | List tasks (query: `status`, `priority`, `q`, `dueFrom`, `dueTo`) | Yes |
+| POST | `/tasks` | Create task | Yes |
+| GET | `/tasks/:id` | Get task | Yes |
+| PUT | `/tasks/:id` | Update task (use `status: "done"` to finish) | Yes |
+| DELETE | `/tasks/:id` | Delete task | Yes |
+| POST | `/tasks/:id/comments` | Add comment | Yes |
+
+### Notifications
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/notifications` | List notifications for current user | Yes |
+| POST | `/notifications/read` | Mark notifications as read | Yes |
+
+**Base URL:** `http://localhost:5000`
+
+---
 
 ## Real-Time Events
-Socket.IO connects with `auth.token` (JWT access token).
-- Task events: `task:created`, `task:updated`, `task:deleted`, `task:comment_added`
-- Notification events: `notification:new`
 
-## Notable Behaviors
-- Overdue checker runs every minute and sends a `task_overdue` notification
-- Frontend plays a short beep on new notifications
-- Overdue tasks visually highlighted; dashboard hides finished tasks
-- XP updates on task completion; displayed in Topbar/Profile
+Socket.IO connects using `auth.token` (JWT access token) and joins the client to a per-user room.
 
-## Development Notes
-- Styling: TailwindCSS with light/dark theme support
-- Data: Mongoose schemas (`Task`, `User`, `Notification`)
-- Security: JWT-based authentication, CORS configured with `CLIENT_URL`
+| Event | Description |
+|-------|-------------|
+| `task:created` | Emitted when a task is created |
+| `task:updated` | Emitted when a task is updated |
+| `task:deleted` | Emitted when a task is deleted |
+| `task:comment_added` | Emitted when a comment is added to a task |
+| `notification:new` | Emitted when a new notification (e.g. overdue alert) is created |
 
-## Troubleshooting
-- Avatar not updating: ensure frontend uses `VITE_API_URL` and backend serves `/uploads` statics; avatar path may be prefixed with backend base URL
-- 401s on API: confirm tokens are set in localStorage; refresh endpoint handles expiry
-- Socket not connected: verify access token is valid and server URL matches `VITE_API_URL`
+---
+
+## Database
+
+**Database Type:** NoSQL (MongoDB)
+
+**Collections:**
+1. **User**: Stores credentials, avatar path, and XP total.
+2. **Task**: Stores title, description, priority, due date, status, and ownership (`createdBy`/`assignedTo`).
+3. **Notification**: Stores notification type, message, read state, and target user.
+
+```mermaid
+erDiagram
+    USER ||--o{ TASK : creates
+    USER ||--o{ NOTIFICATION : receives
+    TASK ||--o{ NOTIFICATION : triggers
+    USER {
+        ObjectId _id
+        string email
+        string password
+        number xp
+        string avatarUrl
+    }
+    TASK {
+        ObjectId createdBy
+        ObjectId assignedTo
+        string title
+        string priority
+        date dueDate
+        string status
+    }
+    NOTIFICATION {
+        ObjectId userId
+        ObjectId taskId
+        string type
+        boolean read
+    }
+```
+
+---
+
+## Configuration
+
+- **Vite (`vite.config.js`)**: Configures the React plugin and dev server.
+- **Tailwind (`tailwind.config.js`)**: Light/dark theme configuration.
+- **CORS**: Configured server-side using `CLIENT_URL` — origins only (scheme + host), no paths.
+
+---
+
+## Build Instructions
+
+**Frontend Production Build:**
+```bash
+cd frontend
+npm run build
+```
+Generates optimized static files in the `dist/` directory.
+
+---
 
 ## Deployment
 
-### Render (Backend)
-- Root Directory: `backend`
-- Build: `npm install`
-- Start: `npm start`
-- Environment Variables:
-  - `MONGO_URI` = your Atlas URI (include a DB name), e.g. `mongodb+srv://.../taskzen?appName=Cluster0`
-  - `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`
-  - `JWT_ACCESS_EXPIRES_IN` = `15m`, `JWT_REFRESH_EXPIRES_IN` = `7d`
-  - `GOOGLE_CLIENT_ID` = your Google client ID
-  - `CLIENT_URL` = your Vercel domain origin, e.g. `https://your-project.vercel.app`
-- Health Check Path: `/`
-- Avatars: add a persistent Disk and mount `uploads` (e.g. `/opt/render/project/src/uploads`).
+**Backend Deployment (Render)**
+1. Root Directory: `backend`.
+2. Build Command: `npm install`.
+3. Start Command: `npm start`.
+4. Environment Variables: `MONGO_URI` (Atlas URI with DB name), `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`, `GOOGLE_CLIENT_ID`, `CLIENT_URL` (Vercel domain origin).
+5. Health Check Path: `/`.
+6. Avatars: attach a persistent Disk mounted at `uploads` (e.g. `/opt/render/project/src/uploads`).
 
-### Vercel (Frontend)
-- Root Directory: `frontend`
-- Build: `npm run build`
-- Output: `dist`
-- Environment Variables:
-  - `VITE_API_URL` = your Render backend URL
-  - `VITE_GOOGLE_CLIENT_ID` = your Google client ID
+**Frontend Deployment (Vercel)**
+1. Root Directory: `frontend`.
+2. Build Command: `npm run build`.
+3. Output Directory: `dist`.
+4. Environment Variables: `VITE_API_URL` (Render backend URL), `VITE_GOOGLE_CLIENT_ID`.
 
-### Wiring
+**Wiring**
 - Set `CLIENT_URL` on Render to the Vercel origin (no path, no trailing slash).
 - Set `VITE_API_URL` on Vercel to the Render backend URL.
 - Add both origins to Google Cloud Console Authorized JavaScript origins.
 
-## Production Notes
-- CORS: only use origins (scheme + host). Do not include paths like `/login`.
-- Task privacy: API returns tasks where you are `createdBy` or `assignedTo`; others are hidden.
-- Sockets: server emits task events to user rooms, not globally.
-- Mobile UX: a bottom navigation is shown on small screens.
-- Startup loader: full-screen loader displays while auth initializes.
+---
+
+## Testing
+
+*Testing framework setup is to be provided. Currently no unit test suites (`jest`/`vitest`) are explicitly configured.*
+
+---
+
+## Logging
+
+- The application uses `console.log` and `console.error` for basic standard output logging.
+- The overdue checker job logs each run and any tasks flagged.
+
+---
+
+## Error Handling
+
+- **Validation:** Controller-level validation on task and auth payloads.
+- **Exceptions:** Try-catch blocks in async route handlers prevent server crashes on unhandled promises.
+- **HTTP Errors:** Standard status codes (400 Bad Request, 401 Unauthorized, 404 Not Found, 500 Server Error) returned as JSON.
+- **Token Expiry:** 401 responses on expired access tokens are handled via the `/auth/refresh` endpoint.
+
+---
+
+## Security
+
+- **Authentication:** JWT access/refresh token pair, plus Google Identity Services login.
+- **CORS:** Strictly scoped to `CLIENT_URL` (origin only — scheme + host, no paths).
+- **Task Privacy:** API only returns tasks where the user is `createdBy` or `assignedTo`; others are hidden.
+- **Socket Isolation:** Server emits task/notification events to per-user rooms, never globally.
+
+---
+
+## Performance Optimizations
+
+- **Per-Minute Overdue Job:** Lightweight scheduled check instead of continuous polling.
+- **Room-Scoped Sockets:** Events are emitted only to relevant user rooms, reducing unnecessary client-side traffic.
+- **Focused Dashboard Queries:** Active-task-only queries keep the primary dashboard view lightweight.
+
+---
+
+## Troubleshooting
+
+- **Avatar not updating**: Ensure the frontend uses `VITE_API_URL` and the backend serves `/uploads` as static files; the avatar path may need to be prefixed with the backend base URL.
+- **401s on API**: Confirm tokens are set in `localStorage`; the refresh endpoint handles expiry.
+- **Socket not connected**: Verify the access token is valid and the server URL matches `VITE_API_URL`.
+
+---
+
+## Available Scripts
+
+| Command | Location | Purpose |
+|---------|----------|---------|
+| `npm run dev` | `frontend/` | Start Vite dev server |
+| `npm run build` | `frontend/` | Build production frontend |
+| `npm run dev` | `backend/` | Run backend in dev mode (hot-reload) |
+| `npm start` | `backend/` | Run backend in production mode |
+
+---
+
+## Coding Standards
+
+- **Formatting:** Consistent ESLint/Prettier-style formatting.
+- **Naming Conventions:** camelCase for variables/functions, PascalCase for React Components and Mongoose Models.
+
+---
+
+## Contributing
+
+1. Fork the Project
+2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the Branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
+
+---
+
+## Roadmap
+
+- [ ] Implement automated testing (Unit and E2E).
+- [ ] Add recurring/repeating tasks.
+- [ ] Team workspaces with shared Kanban boards.
+- [ ] Push notifications beyond in-app/socket alerts.
+
+---
+
+## Known Limitations
+
+- **No automated testing suite** currently in place.
+- **Avatar storage** relies on a mounted disk in production (Render) rather than cloud object storage.
+
+---
 
 ## License
-MIT
+
+This project is licensed under the MIT License.
+
+---
+
+## Author
+
+- **Author Name:** Sakshya Patel
+- **GitHub:** https://github.com/Sakshya10027
+- **Portfolio:** https://animated-portfolio-tau-nine.vercel.app/
+
+---
+
+## Acknowledgements
+
+- Built with [React](https://react.dev/)
+- Real-time layer powered by [Socket.IO](https://socket.io/)
+- Authentication via [Google Identity Services](https://developers.google.com/identity)
