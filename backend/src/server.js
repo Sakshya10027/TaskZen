@@ -8,6 +8,7 @@ import { connectDB } from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
+import roomRoutes from "./routes/roomRoutes.js";
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import { setIO } from "./utils/socket.js";
 import { initSockets } from "./sockets/index.js";
@@ -48,6 +49,7 @@ app.get("/", (req, res) => res.json({ status: "OK" }));
 app.use("/auth", authRoutes);
 app.use("/tasks", taskRoutes);
 app.use("/notifications", notificationRoutes);
+app.use("/rooms", roomRoutes);
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.use(notFound);

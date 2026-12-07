@@ -1,6 +1,6 @@
 import { Task } from "../models/Task.js";
 import { Notification } from "../models/Notification.js";
-import { getIO } from "../utils/socket.js";
+import { emitToUser } from "../utils/socket.js";
 
 export const startOverdueChecker = () => {
   const checkStart = async () => {
@@ -10,15 +10,22 @@ export const startOverdueChecker = () => {
       status: "todo",
     });
     if (toStart.length) {
-      const io = getIO();
       for (const task of toStart) {
         task.status = "in-progress";
         await task.save();
         const createdId = task.createdBy?.toString();
         const assignedId = task.assignedTo?.toString();
-        if (createdId) io.to(createdId).emit("task:updated", task);
-        if (assignedId && assignedId !== createdId)
-          io.to(assignedId).emit("task:updated", task);
+        if (createdId) emitToUser(createdId, "task:updated", task);
+        if (assignedId && assignedId !== createdId) {
+          emitToUser(assignedId, "task:updated", task);
+        }
+        if (task.roomId) {
+          const payload = { roomId: task.roomId.toString(), task };
+          if (createdId) emitToUser(createdId, "room:task_updated", payload);
+          if (assignedId && assignedId !== createdId) {
+            emitToUser(assignedId, "room:task_updated", payload);
+          }
+        }
       }
     }
   };
@@ -30,16 +37,23 @@ export const startOverdueChecker = () => {
       status: { $ne: "done" },
     });
     if (toComplete.length) {
-      const io = getIO();
       for (const task of toComplete) {
         task.status = "done";
         task.completedAt = now;
         await task.save();
         const createdId = task.createdBy?.toString();
         const assignedId = task.assignedTo?.toString();
-        if (createdId) io.to(createdId).emit("task:updated", task);
-        if (assignedId && assignedId !== createdId)
-          io.to(assignedId).emit("task:updated", task);
+        if (createdId) emitToUser(createdId, "task:updated", task);
+        if (assignedId && assignedId !== createdId) {
+          emitToUser(assignedId, "task:updated", task);
+        }
+        if (task.roomId) {
+          const payload = { roomId: task.roomId.toString(), task };
+          if (createdId) emitToUser(createdId, "room:task_updated", payload);
+          if (assignedId && assignedId !== createdId) {
+            emitToUser(assignedId, "room:task_updated", payload);
+          }
+        }
       }
     }
   };
@@ -55,7 +69,6 @@ export const startOverdueChecker = () => {
       ],
     });
     if (overdue.length) {
-      const io = getIO();
       for (const task of overdue) {
         task.overdueNotifiedAt = now;
         await task.save();
@@ -64,10 +77,15 @@ export const startOverdueChecker = () => {
             user: task.assignedTo,
             type: "task_overdue",
             task: task._id,
+            room: task.roomId || null,
             message: `Task "${task.title}" is overdue`,
-            metadata: { priority: task.priority, endDate: task.endDate },
+            metadata: {
+              priority: task.priority,
+              endDate: task.endDate,
+              roomId: task.roomId ? task.roomId.toString() : undefined,
+            },
           });
-          io.to(task.assignedTo.toString()).emit("notification:new", notif);
+          emitToUser(task.assignedTo, "notification:new", notif);
         }
       }
     }

@@ -10,6 +10,10 @@ import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
 import AppLoader from "./components/ui/AppLoader";
 import Analytics from "./pages/Analytics";
+import Rooms from "./pages/Rooms";
+import CreateRoom from "./pages/CreateRoom";
+import JoinRoom from "./pages/JoinRoom";
+import RoomDetail from "./pages/RoomDetail";
 
 const PrivateRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -38,6 +42,46 @@ export default function AppRouter() {
             <PrivateRoute>
               <Layout>
                 <TaskBoard />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/rooms"
+          element={
+            <PrivateRoute>
+              <Layout>
+                <Rooms />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/rooms/new"
+          element={
+            <PrivateRoute>
+              <Layout>
+                <CreateRoom />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/rooms/join"
+          element={
+            <PrivateRoute>
+              <Layout>
+                <JoinRoom />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/rooms/:roomId"
+          element={
+            <PrivateRoute>
+              <Layout>
+                <RoomDetail />
               </Layout>
             </PrivateRoute>
           }

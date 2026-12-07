@@ -46,7 +46,7 @@ export const updateTaskHandler = async (req, res, next) => {
 
 export const deleteTaskHandler = async (req, res, next) => {
   try {
-    await deleteTask(req.params.id);
+    await deleteTask(req.params.id, req.user);
     res.status(204).end();
   } catch (err) {
     next(err);

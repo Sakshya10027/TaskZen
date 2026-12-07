@@ -7,6 +7,10 @@ import { useAuth } from "../../hooks/useAuth";
 function getPageTitle(pathname) {
   if (pathname === "/") return "Tasks";
   if (pathname.startsWith("/board")) return "Kanban board";
+  if (pathname === "/rooms") return "Rooms";
+  if (pathname === "/rooms/new") return "Create room";
+  if (pathname === "/rooms/join") return "Join room";
+  if (pathname.startsWith("/rooms/")) return "Room workspace";
   if (pathname.startsWith("/analytics")) return "Analytics";
   if (pathname.startsWith("/profile")) return "Profile";
   if (pathname.startsWith("/tasks/")) return "Task detail";

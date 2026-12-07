@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Circle, Clock, Timer } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Circle,
+  Clock,
+  Layers,
+  Timer,
+} from "lucide-react";
 import axiosClient from "../../api/axiosClient";
 import { formatDate } from "../../utils/formatDate";
 
@@ -53,6 +60,7 @@ export default function TaskCard({ task, onClick }) {
   const statusMeta = STATUS_META[task.status] || STATUS_META.todo;
   const StatusIcon = statusMeta.icon;
   const priorityMeta = PRIORITY_META[task.priority] || PRIORITY_META.medium;
+  const roomName = task.roomId?.name;
 
   const progressPercent = useMemo(() => {
     if (!task.startDate || !task.endDate || task.status === "done") return 0;
@@ -115,17 +123,15 @@ export default function TaskCard({ task, onClick }) {
       tabIndex={0}
       onClick={onClick}
       onKeyDown={handleKeyDown}
-      className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-[var(--bg-surface)] p-4 pl-5 shadow-[var(--shadow-sm)] transition-[border-color,background-color] duration-150 ease-zen hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ink)] ${
-        overdue
+      className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-[var(--bg-surface)] p-4 pl-5 shadow-[var(--shadow-sm)] transition-[border-color,background-color] duration-150 ease-zen hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ink)] ${overdue
           ? "border-[var(--danger)]/40"
           : "border-[var(--border-hairline)]"
-      }`}
+        }`}
     >
       <span
         aria-hidden="true"
-        className={`absolute bottom-0 left-0 top-0 w-[3px] ${
-          overdue ? "bg-[var(--danger)]" : priorityMeta.rail
-        }`}
+        className={`absolute bottom-0 left-0 top-0 w-[3px] ${overdue ? "bg-[var(--danger)]" : priorityMeta.rail
+          }`}
       />
 
       <div className="mb-2 flex items-start justify-between gap-3">
@@ -147,6 +153,15 @@ export default function TaskCard({ task, onClick }) {
         </span>
       </div>
 
+      {roomName && (
+        <div className="mb-2 pl-6">
+          <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-ink)]">
+            <Layers size={11} strokeWidth={1.75} />
+            <span className="max-w-[160px] truncate">{roomName}</span>
+          </span>
+        </div>
+      )}
+
       {task.description && (
         <p className="mb-3 line-clamp-2 pl-6 text-[13px] leading-relaxed text-[var(--text-secondary)]">
           {task.description}
@@ -156,9 +171,8 @@ export default function TaskCard({ task, onClick }) {
       {task.startDate && task.endDate && task.status !== "done" && (
         <div className="mb-3 h-[3px] w-full overflow-hidden rounded-full bg-[var(--bg-raised)]">
           <div
-            className={`h-full rounded-full transition-[width] duration-300 ease-zen ${
-              overdue ? "bg-[var(--danger)]" : "bg-[var(--accent-ink)]"
-            }`}
+            className={`h-full rounded-full transition-[width] duration-300 ease-zen ${overdue ? "bg-[var(--danger)]" : "bg-[var(--accent-ink)]"
+              }`}
             style={{ width: `${progressPercent}%` }}
           />
         </div>
@@ -185,11 +199,10 @@ export default function TaskCard({ task, onClick }) {
         <div className="flex items-center gap-2">
           {timeLeft && (
             <span
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums ${
-                overdue
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums ${overdue
                   ? "bg-[var(--danger-soft)] text-[var(--danger)]"
                   : "bg-[var(--warning-soft)] text-[var(--warning)]"
-              }`}
+                }`}
             >
               {overdue ? (
                 <AlertCircle size={12} strokeWidth={1.75} />

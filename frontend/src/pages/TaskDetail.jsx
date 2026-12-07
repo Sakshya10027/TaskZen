@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
   Check,
+  Layers,
   MessageSquare,
   Pencil,
   Send,
@@ -14,20 +15,28 @@ import {
 import axiosClient from "../api/axiosClient";
 import LoadingSkeleton from "../components/ui/LoadingSkeleton";
 import Button from "../components/ui/Button";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
 import { useTasks } from "../hooks/useTasks";
 import { useAuth } from "../hooks/useAuth";
+import { useToast } from "../hooks/useToast";
 
 export default function TaskDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { setTasks } = useTasks();
-  const { refreshMe } = useAuth();
+  const { user, refreshMe } = useAuth();
+  const { showToast } = useToast();
+
+  const currentUserId = user?.id || user?._id;
+
   const [timeLeft, setTimeLeft] = useState("");
   const [task, setTask] = useState(null);
   const [comment, setComment] = useState("");
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState("");
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [editForm, setEditForm] = useState({
     title: "",
     description: "",
@@ -58,10 +67,24 @@ export default function TaskDetail() {
           ? new Date(data.endDate).toISOString().slice(11, 16)
           : "",
       });
+    } catch {
+      setTask(null);
     } finally {
       setLoading(false);
     }
   };
+
+  const isRoomTask = Boolean(task?.roomId);
+  const canEditAll = useMemo(() => {
+    if (!task) return false;
+    if (!task.roomId) return true;
+    const ownerId = task.roomId?.owner?._id || task.roomId?.owner;
+    const creatorId = task.createdBy?._id || task.createdBy;
+    return (
+      ownerId?.toString() === currentUserId?.toString() ||
+      creatorId?.toString() === currentUserId?.toString()
+    );
+  }, [task, currentUserId]);
 
   const addComment = async (e) => {
     e.preventDefault();
@@ -89,8 +112,8 @@ export default function TaskDetail() {
         startDate:
           editForm.dueDate && editForm.startTime
             ? new Date(
-                `${editForm.dueDate}T${editForm.startTime}`
-              ).toISOString()
+              `${editForm.dueDate}T${editForm.startTime}`
+            ).toISOString()
             : null,
         endDate:
           editForm.dueDate && editForm.endTime
@@ -117,10 +140,40 @@ export default function TaskDetail() {
     }
   };
 
+  const updateStatusOnly = async (nextStatus) => {
+    try {
+      const { data } = await axiosClient.put(`/tasks/${id}`, {
+        status: nextStatus,
+      });
+      setTask(data);
+      setTasks((prev) => prev.map((t) => (t._id === data._id ? data : t)));
+      if (nextStatus === "done") {
+        await refreshMe();
+      }
+      showToast({
+        title: "Status updated",
+        message: `Task marked ${nextStatus.replace("-", " ")}.`,
+        tone: "success",
+      });
+    } catch (err) {
+      showToast({
+        title: "Update failed",
+        message: err.response?.data?.message || "Could not update status.",
+        tone: "error",
+      });
+    }
+  };
+
   const deleteTask = async () => {
-    await axiosClient.delete(`/tasks/${id}`);
-    setTasks((prev) => prev.filter((t) => t._id !== id));
-    navigate("/");
+    setDeleting(true);
+    try {
+      await axiosClient.delete(`/tasks/${id}`);
+      setTasks((prev) => prev.filter((t) => t._id !== id));
+      navigate(task?.roomId?._id ? `/rooms/${task.roomId._id}` : "/");
+    } finally {
+      setDeleting(false);
+      setConfirmDeleteOpen(false);
+    }
   };
 
   const finishTask = async () => {
@@ -193,7 +246,7 @@ export default function TaskDetail() {
           Task not found
         </h2>
         <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-          It may have been deleted or moved.
+          It may have been deleted or you do not have permission to view it.
         </p>
         <Button
           variant="secondary"
@@ -216,40 +269,72 @@ export default function TaskDetail() {
         </Button>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isRoomTask && !canEditAll && (
+            <select
+              aria-label="Update task status"
+              value={task.status}
+              onChange={(e) => updateStatusOnly(e.target.value)}
+              className="tz-input h-8 px-2.5 text-[13px]"
+            >
+              <option value="todo">To do</option>
+              <option value="in-progress">In progress</option>
+              <option value="done">Done</option>
+            </select>
+          )}
           {task.status !== "done" && (
             <Button variant="positive" size="sm" onClick={finishTask}>
               <Check size={15} strokeWidth={1.75} />
               <span>Finish task</span>
             </Button>
           )}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setEditError("");
-              setEditing((e) => !e);
-            }}
-          >
-            {editing ? (
-              <>
-                <X size={15} strokeWidth={1.5} />
-                <span>Cancel</span>
-              </>
-            ) : (
-              <>
-                <Pencil size={15} strokeWidth={1.5} />
-                <span>Edit</span>
-              </>
-            )}
-          </Button>
-          <Button variant="danger" size="sm" onClick={deleteTask}>
-            <Trash2 size={15} strokeWidth={1.5} />
-            <span>Delete</span>
-          </Button>
+          {canEditAll && (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setEditError("");
+                  setEditing((e) => !e);
+                }}
+              >
+                {editing ? (
+                  <>
+                    <X size={15} strokeWidth={1.5} />
+                    <span>Cancel</span>
+                  </>
+                ) : (
+                  <>
+                    <Pencil size={15} strokeWidth={1.5} />
+                    <span>Edit</span>
+                  </>
+                )}
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => setConfirmDeleteOpen(true)}
+              >
+                <Trash2 size={15} strokeWidth={1.5} />
+                <span>Delete</span>
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
       <section className="tz-surface rounded-2xl p-6">
+        {isRoomTask && task.roomId?.name && (
+          <div className="mb-3">
+            <Link
+              to={`/rooms/${task.roomId._id}`}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-soft)] px-2.5 py-1 text-[12px] font-medium text-[var(--accent-ink)] hover:underline"
+            >
+              <Layers size={13} strokeWidth={1.75} />
+              <span>Room · {task.roomId.name}</span>
+            </Link>
+          </div>
+        )}
+
         {!editing ? (
           <>
             <h2 className="text-[24px] font-medium leading-tight tracking-[-0.01em] text-[var(--text-primary)]">
@@ -392,11 +477,10 @@ export default function TaskDetail() {
 
         {timeLeft && (
           <div
-            className={`mt-5 rounded-xl border p-4 ${
-              overdue
+            className={`mt-5 rounded-xl border p-4 ${overdue
                 ? "border-[var(--danger)]/30 bg-[var(--danger-soft)]"
                 : "border-[var(--warning)]/30 bg-[var(--warning-soft)]"
-            }`}
+              }`}
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -414,9 +498,8 @@ export default function TaskDetail() {
                   />
                 )}
                 <span
-                  className={`font-mono text-[20px] font-medium tabular-nums ${
-                    overdue ? "text-[var(--danger)]" : "text-[var(--warning)]"
-                  }`}
+                  className={`font-mono text-[20px] font-medium tabular-nums ${overdue ? "text-[var(--danger)]" : "text-[var(--warning)]"
+                    }`}
                 >
                   {timeLeft}
                 </span>
@@ -430,9 +513,8 @@ export default function TaskDetail() {
             {task.startDate && task.endDate && (
               <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]/70">
                 <div
-                  className={`h-full rounded-full ${
-                    overdue ? "bg-[var(--danger)]" : "bg-[var(--warning)]"
-                  }`}
+                  className={`h-full rounded-full ${overdue ? "bg-[var(--danger)]" : "bg-[var(--warning)]"
+                    }`}
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -472,9 +554,9 @@ export default function TaskDetail() {
             <dd className="mt-1 font-mono text-[13px] tabular-nums text-[var(--text-primary)]">
               {task.startDate
                 ? new Date(task.startDate).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
                 : "—"}
             </dd>
           </div>
@@ -483,9 +565,9 @@ export default function TaskDetail() {
             <dd className="mt-1 font-mono text-[13px] tabular-nums text-[var(--text-primary)]">
               {task.endDate
                 ? new Date(task.endDate).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
                 : "—"}
             </dd>
           </div>
@@ -552,6 +634,16 @@ export default function TaskDetail() {
           </Button>
         </form>
       </section>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        loading={deleting}
+        title="Delete task?"
+        description={`Delete "${task.title}"? This action cannot be undone.`}
+        confirmLabel="Delete task"
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={deleteTask}
+      />
     </div>
   );
 }
