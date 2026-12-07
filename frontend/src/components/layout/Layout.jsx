@@ -31,17 +31,19 @@ export default function Layout({ children }) {
           aria-label="Mobile navigation"
           className="fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--border-hairline)] bg-[var(--bg-chrome)]/95 backdrop-blur-sm md:hidden"
         >
-            <div className="mx-auto grid max-w-md grid-cols-5 px-1 py-1.5">
-              {MOBILE_NAV.map(({ to, label, icon: Icon, end }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
+          <div className="mx-auto grid max-w-md grid-cols-5 px-1 py-1.5">
+            {MOBILE_NAV.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  `flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-[11px] font-medium transition-colors duration-150 ease-zen ${
+                    isActive
                       ? "text-[var(--accent-ink)]"
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                    }`
-                    }
+                  }`
+                }
               >
                 <Icon size={18} strokeWidth={1.5} />
                 <span>{label}</span>
